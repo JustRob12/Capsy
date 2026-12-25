@@ -18,6 +18,7 @@ export const defaultSettings: Settings = {
   lock: false,
   hideBalances: false,
   hidden: false,
+  homeView: 'spend',
   walletView: 'grid',
   active: [],
   reminders: { bills: true, daily: true, log: false, recap: true },

@@ -8,6 +8,7 @@ import { Keypad } from '@/components/keypad';
 import { confirm, toast } from '@/components/overlays';
 import { DateSheet, InputSheet, WalletSheet } from '@/components/pickers';
 import { Button, buzz, Card, cheer, Chip, Empty, enter, Press, Round, s, Screen, Segmented, T } from '@/components/ui';
+import { balance } from '@/domain/budget';
 import { categoryFor, expenseCategories, type Category } from '@/domain/catalog';
 import { clock, dayKey, fromKey, relativeDay } from '@/domain/dates';
 import { peso, toNumber, typeKey } from '@/domain/money';
@@ -52,7 +53,10 @@ export default function Add() {
   const before = editing?.kind === 'expense' && sum.byDay.some((d) => d.key === dayKey(new Date(editing.date))) ? editing.amount : 0;
   const counts = sum.byDay.some((d) => d.key === day);
   const left = sum.left + (kind === 'expense' ? before - (counts ? amount : 0) : counts ? amount : 0);
-  const hint = left < 0 ? `${peso(-left)} over your plan` : `${amount ? 'Leaves ' : ''}${peso(Math.floor(left / sum.daysLeft))} a day until payday`;
+  const over = sum.hasJob && left < 0;
+  // Without a payday to plan for, the wallet's balance is what matters.
+  const rest = wallet ? balance(wallet, editing ? entries.filter((e) => e !== editing) : entries) + (kind === 'income' ? amount : -amount) : 0;
+  const hint = !sum.hasJob ? `${wallet?.name ?? ''} ${rest < 0 ? (wallet?.credit ? 'will owe' : 'is short by') : amount ? 'will have' : 'has'} ${peso(Math.abs(rest))}` : left < 0 ? `${peso(-left)} over your plan` : `${amount ? 'Leaves ' : ''}${peso(Math.floor(left / sum.daysLeft))} a day until payday`;
   const short = height < 780;
 
   const close = async () => {
@@ -93,7 +97,7 @@ export default function Add() {
       <Animated.View entering={enter(0)}>
         <Segmented items={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }, ...(editing ? [] : [{ value: 'transfer' as const, label: 'Transfer' }])]} value={kind} onChange={(v) => { if (v === 'transfer') router.replace({ pathname: '/transfer', params: { amount: typed } }); else setKind(v); }} />
       </Animated.View>
-      <Animated.View entering={enter(1)}><Amount typed={typed} hint={hint} over={left < 0} /></Animated.View>
+      <Animated.View entering={enter(1)}><Amount typed={typed} hint={hint} over={over || (!sum.hasJob && rest < 0 && !wallet?.credit)} /></Animated.View>
       {trip ? (
         <Card i={2} pad={14} style={{ gap: 12 }}>
           {[[trip.from, `Left ${clock(new Date(trip.leftAt))}`, c.slate], [trip.to, `Arrived ${clock(new Date(trip.arrivedAt))}`, c.main]].map(([place, time, color]) => (

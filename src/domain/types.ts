@@ -110,6 +110,8 @@ export type Settings = {
   hideBalances: boolean;
   /** Amounts on Home and Wallets are hidden right now. */
   hidden: boolean;
+  /** The large amount on Home. Without a job it is always the total. */
+  homeView: 'spend' | 'total';
   /** How the wallets are shown on Wallets. */
   walletView: 'grid' | 'list';
   /** Days with at least one action, oldest first. */

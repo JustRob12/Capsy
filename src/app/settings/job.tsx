@@ -33,11 +33,7 @@ export default function JobForm() {
   };
   const leave = async () => {
     if (!old) return;
-    if (settings.jobs.length === 1) {
-      await confirm({ type: 'confirm', icon: 'briefcase', title: 'Add your new job first', message: 'Capsy plans your spending around at least one payday. Add the new job, then leave this one.', yes: 'OK', no: 'Close' });
-      return;
-    }
-    if (!(await confirm({ icon: 'briefcase', title: `Leave ${old.name}?`, message: 'Its next paydays are removed. The pay you already got stays in your history.', yes: 'I left this job', no: 'Keep it' }))) return;
+    if (!(await confirm({ icon: 'briefcase', title: `Leave ${old.name}?`, message: `Its next paydays are removed. The pay you already got stays in your history.${settings.jobs.length === 1 ? ' Home will show your total money instead of what is safe to spend.' : ''}`, yes: 'I left this job', no: 'Keep it' }))) return;
     const before = useStore.getState().settings;
     router.back();
     setTimeout(() => { useStore.getState().removeJob(old.id); toast(`${old.name} is removed`, () => useStore.getState().set({ jobs: before.jobs, carried: before.carried })); }, 350);

@@ -10,6 +10,8 @@ export type Play = 'lounge' | 'juggle' | 'sit' | 'peek' | 'dance' | 'nap';
 export const PLAYS: Play[] = ['lounge', 'juggle', 'sit', 'peek', 'dance'];
 /** The space the capsule may use, and how far above the card it starts. It never reaches the buttons at the top. */
 export const STAGE = { width: 168, height: 172, above: 132 };
+/** The capsule is drawn a little smaller on Home, with its feet still on the card. */
+export const KIN_SCALE = 0.85;
 
 const LIMB = '#8E3900', HAND = '#FFD9BD', FOOT = '#3A1A08', INK = '#232526', GRIP = '#FFB27D';
 
@@ -235,7 +237,7 @@ export function useKinPlay({ play, level, count, still, onTap }: { play: Play; l
     onTap();
   };
   const draw = (parts?: Part[]) => <Animated.View key={play} style={[layer, hop]}>{parts?.map((p, i) => <Piece key={`${play}${i}`} p={p} clock={clock} scene={scene} />)}</Animated.View>;
-  const spot = { position: 'absolute', right: -10, top: -STAGE.above, width: STAGE.width, height: STAGE.height } as const;
+  const spot = { position: 'absolute', right: -10, top: -STAGE.above, width: STAGE.width, height: STAGE.height, transform: [{ scale: KIN_SCALE }], transformOrigin: [STAGE.width - 10, STAGE.above, 0] as [number, number, number] } as const;
   return {
     back: <View pointerEvents="none" style={{ height: 0 }}><View style={spot}>{draw(scene.back)}</View></View>,
     front: (

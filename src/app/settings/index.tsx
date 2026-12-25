@@ -36,7 +36,7 @@ export default function Settings() {
   useEffect(() => { biometricName().then(setBio); }, []);
   const started = st.startedAt ? new Date(st.startedAt) : now;
   const pay = st.jobs.length > 1 ? `${st.jobs.length} jobs` : st.jobs.length ? st.jobs[0].name : 'None';
-  const on = Object.values(st.reminders).filter(Boolean).length + (st.trips.on ? 1 : 0);
+  const on = Object.entries(st.reminders).filter(([k, v]) => v && (st.jobs.length > 0 || (k !== 'daily' && k !== 'recap'))).length + (st.trips.on ? 1 : 0);
   const last = st.lastBackup ? new Date(st.lastBackup) : undefined;
   const { set } = useStore.getState();
   const failed = () => { buzz(); toast('That did not work. Try again.'); };

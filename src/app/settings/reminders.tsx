@@ -29,18 +29,20 @@ export default function Reminders() {
     { key: 'daily', icon: 'sun', title: 'Daily amount', sub: 'Every morning at 8:00' },
     { key: 'log', icon: 'pencil', title: 'Log your day', sub: 'Evenings, if nothing is logged' },
   ] as const;
+  const hasJob = st.jobs.length > 0;
+  const shown = list.filter((r) => r.key !== 'daily' || hasJob);
   return (
     <Screen title="Reminders">
       <Animated.View entering={enter(0)} style={{ gap: 4, paddingHorizontal: 4 }}><T t="large">Only the useful ones</T><T c="slateDeep">Pick what is worth a buzz.</T></Animated.View>
       <Card i={1} pad={4} style={{ paddingHorizontal: 16 }}>
-        {list.map((r) => <Row key={r.key} icon={r.icon} title={r.title} sub={r.sub}><Toggle label={r.title} value={st.reminders[r.key]} onChange={(v) => change(r.key, v)} /></Row>)}
-        <Row icon="car" title="Trip fares" sub={st.trips.on ? 'On. Tap to change' : 'When you arrive somewhere far'} onPress={() => router.push(st.trips.on ? '/settings/trips' : '/trips-intro')}><Toggle label="Trip fares" value={st.trips.on} onChange={trips} /></Row>
-        <Row icon="briefcase" title="Payday recap" sub="On each payday, at 9:00" last><Toggle label="Payday recap" value={st.reminders.recap} onChange={(v) => change('recap', v)} /></Row>
+        {shown.map((r) => <Row key={r.key} icon={r.icon} title={r.title} sub={r.sub}><Toggle label={r.title} value={st.reminders[r.key]} onChange={(v) => change(r.key, v)} /></Row>)}
+        <Row icon="car" title="Trip fares" sub={st.trips.on ? 'On. Tap to change' : 'When you arrive somewhere far'} last={!hasJob} onPress={() => router.push(st.trips.on ? '/settings/trips' : '/trips-intro')}><Toggle label="Trip fares" value={st.trips.on} onChange={trips} /></Row>
+        {hasJob && <Row icon="briefcase" title="Payday recap" sub="On each payday, at 9:00" last><Toggle label="Payday recap" value={st.reminders.recap} onChange={(v) => change('recap', v)} /></Row>}
       </Card>
       {next && (
         <Card i={2} style={{ gap: 12 }}>
           <T t="subStrong" c="slateDeep">{`Coming ${longDate(next.date)}`}</T>
-          <View style={[s.row, { backgroundColor: c.page, borderRadius: 20, padding: 12 }]}><IconTile name="chart" size={40} color="#FFFFFF" bg={c.main} /><View style={{ flex: 1 }}><View style={s.between}><T t="subStrong" style={{ flex: 1 }} numberOfLines={1}>{next.title}</T><T t="foot" c="slateDeep">{clock(next.date)}</T></View><T t="sub" c="slateDeep">{next.body}</T></View></View>
+          <View style={[s.row, { backgroundColor: c.page, borderRadius: 20, padding: 12 }]}><IconTile name="chart" size={40} color="#FFFFFF" bg={c.main} /><View style={{ flex: 1 }}><View style={[s.between, { gap: 8 }]}><T t="subStrong" style={{ flex: 1 }} numberOfLines={1}>{next.title}</T><T t="foot" c="slateDeep">{clock(next.date)}</T></View><T t="sub" c="slateDeep">{next.body}</T></View></View>
         </Card>
       )}
     </Screen>

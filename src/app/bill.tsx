@@ -15,7 +15,8 @@ const GUESS: [RegExp, string][] = [[/electric|meralco|power|light/i, 'bolt'], [/
 export default function BillForm() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { bills, wallets } = useStore();
+  const { bills, wallets, settings } = useStore();
+  const hasJob = settings.jobs.length > 0;
   const old = bills.find((b) => b.id === id);
   const [name, setName] = useState(old?.name ?? '');
   const [icon, setIcon] = useState(old?.icon);
@@ -52,7 +53,7 @@ export default function BillForm() {
         <Field label="Due day each month" placeholder="1 to 31" keyboardType="number-pad" maxLength={2} value={day} onChangeText={(t) => setDay(t.replace(/\D/g, ''))} />
         <Row title="Paid from" right={wallets.find((w) => w.id === walletId)?.name ?? 'Optional'} chevron last onPress={() => setPick(true)} />
       </Card>
-      <T t="foot" c="slateDeep" style={{ paddingHorizontal: 6 }}>Capsy sets this aside in the cutoff when it is due. {walletId ? 'Marking it as paid lowers this wallet.' : 'Without a wallet, marking it as paid leaves your balances alone.'} It does not pay the real bill.</T>
+      <T t="foot" c="slateDeep" style={{ paddingHorizontal: 6 }}>{hasJob ? 'Capsy sets this aside in the cutoff when it is due.' : 'Capsy reminds you before it is due.'} {walletId ? 'Marking it as paid lowers this wallet.' : 'Without a wallet, marking it as paid leaves your balances alone.'} It does not pay the real bill.</T>
       <WalletSheet open={pick} onClose={() => setPick(false)} value={walletId} onPick={setWallet} title="Paid from" none="Your balances stay the same" />
     </Screen>
   );

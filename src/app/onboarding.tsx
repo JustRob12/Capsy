@@ -12,7 +12,7 @@ import { buzz, confirm, toast } from '@/components/overlays';
 import { MainBadge, PaydayPicker, scheduleText } from '@/components/payday-picker';
 import { WheelSheet } from '@/components/pickers';
 import { Button, Card, cheer, enter, layout, Press, ProviderTile, Rolling, Round, Row, s, T } from '@/components/ui';
-import { jobKey, mainJob, partOfPay, periodFor } from '@/domain/budget';
+import { jobKey, mainJob, partOfPay, periodFor, totalNote, totals } from '@/domain/budget';
 import { fromKey, fullDate } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import type { Job, PaySchedule } from '@/domain/types';
@@ -21,7 +21,7 @@ import { newId, useStore, useStreak, useSummary } from '@/store';
 import { calm, SOFT } from '@/motion';
 import { alpha, TYPE, useColors } from '@/theme';
 
-const STEPS = ['intro', 'name', 'hello', 'capsule', 'work', 'payday', 'jobs', 'wallets', 'done'] as const;
+const STEPS = ['intro', 'name', 'hello', 'capsule', 'job', 'work', 'payday', 'jobs', 'wallets', 'done'] as const;
 type Step = (typeof STEPS)[number];
 
 const newJob = (schedule: PaySchedule): Job => ({ id: newId(), name: '', schedule, payDays: schedule === 'twice' ? [15, 30] : [30], fridayBefore: true, takeHome: 0, since: new Date().toISOString() });
@@ -51,13 +51,17 @@ export default function Onboarding() {
   const [capsule, setCapsule] = useState(settings.capsule);
   // The job being typed. It joins the saved list once its paydays are set.
   const [job, setJob] = useState<Job>(() => settings.jobs[0] ?? newJob('twice'));
+  // Not answered yet when undefined.
+  const [working, setWorking] = useState<boolean | undefined>(settings.jobs.length ? true : undefined);
   const [pickStart, setPickStart] = useState(false);
   const { jobs } = settings;
   const sum = useSummary();
+  const money = totals(wallets, []);
   const step: Step = STEPS[at];
   const go = (n: number) => { setForward(n > at); setAt(n); };
+  const back = () => go(step === 'wallets' && !working ? STEPS.indexOf('job') : at - 1);
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (at === 0) return false; go(at - 1); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (at === 0) return false; back(); return true; });
     return () => sub.remove();
   });
   const save = useStore.getState().set;
@@ -65,6 +69,7 @@ export default function Onboarding() {
   const next = () => {
     if (step === 'name') save({ name: name.trim() });
     if (step === 'capsule') save({ capsule: capsule.trim() });
+    if (step === 'job' && !working) { save({ jobs: [] }); return go(STEPS.indexOf('wallets')); }
     if (step === 'payday') useStore.getState().saveJob({ ...job, name: job.name.trim() });
     if (step === 'wallets') {
       const st = useStore.getState();
@@ -74,8 +79,8 @@ export default function Onboarding() {
       const since = today.toISOString();
       const list = st.settings.jobs.map((j) => ({ ...j, since, walletId: j.walletId ?? main?.id }));
       // Part of this cutoff is already over, so only the rest of its pay is planned.
-      const part = partOfPay(mainJob({ jobs: list }), today);
-      save({ jobs: list, startedAt: since, paydaysDone: list.map((j) => jobKey(j, periodFor(today, j).key)), carried: { [part.key]: part.amount } });
+      const part = list.length ? partOfPay(mainJob({ jobs: list }), today) : undefined;
+      save({ jobs: list, startedAt: since, paydaysDone: list.map((j) => jobKey(j, periodFor(today, j).key)), carried: part ? { [part.key]: part.amount } : {} });
       cheer();
     }
     if (step === 'done') { save({ onboarded: true }); router.replace('/home'); return; }
@@ -94,10 +99,10 @@ export default function Onboarding() {
       await confirm({ type: 'confirm', icon: 'doc', title: 'This file cannot be restored', message: 'Choose the capsy-backup file you saved from Settings.', yes: 'OK', no: 'Close' });
     }
   };
-  const blocked = (step === 'name' && !name.trim()) || (step === 'capsule' && !capsule.trim()) || (step === 'work' && !job.name.trim()) || (step === 'payday' && !job.takeHome) || (step === 'jobs' && !jobs.length) || (step === 'wallets' && !wallets.length);
-  const label = { intro: 'Get started', name: 'Continue', hello: 'Start setup', capsule: `Meet ${capsule.trim() || 'your capsule'}`, work: 'Continue', payday: 'Continue', jobs: 'Continue', wallets: 'Finish setup', done: 'Go to Home' }[step];
+  const blocked = (step === 'name' && !name.trim()) || (step === 'capsule' && !capsule.trim()) || (step === 'job' && working === undefined) || (step === 'work' && !job.name.trim()) || (step === 'payday' && !job.takeHome) || (step === 'jobs' && !jobs.length) || (step === 'wallets' && !wallets.length);
+  const label = { intro: 'Get started', name: 'Continue', hello: 'Start setup', capsule: `Meet ${capsule.trim() || 'your capsule'}`, job: 'Continue', work: 'Continue', payday: 'Continue', jobs: 'Continue', wallets: 'Finish setup', done: 'Go to Home' }[step];
   const colored = step === 'intro' || step === 'hello' || step === 'done';
-  const count = { capsule: 1, work: 2, payday: 2, jobs: 2, wallets: 3 }[step as string];
+  const count = { capsule: 1, job: 2, work: 2, payday: 2, jobs: 2, wallets: 3 }[step as string];
   const open = (href: string) => router.push(href as never);
   const has = (t: string) => wallets.some((w) => (t === 'credit' ? w.credit : t === 'Cash' ? w.type === 'Personal' : w.type === t && !w.credit));
 
@@ -134,14 +139,30 @@ export default function Onboarding() {
         <View style={s.center}><Kin size={230} onColor /></View>
         <Card style={{ gap: 2, paddingTop: 18, boxShadow: '0 6px 24px rgba(26,28,30,0.08)' }}>
           <T t="title">Three things to set up</T>
-          <Row icon="heart" title="Name your capsule" sub="It keeps you company until payday" />
-          <Row icon="calendar" title="Add where you work" sub="And when each job pays you" />
+          <Row icon="heart" title="Name your capsule" sub="It keeps you company every day" />
+          <Row icon="calendar" title="Add your job, if you have one" sub="And when it pays you" />
           <Row icon="card" title="Add your wallets" sub="Bank, e-bank or personal" last />
         </Card>
       </>
     );
   } else if (step === 'capsule') body = <>{head('Name your capsule', 'Think of it as a pet. It starts empty and fills a little each day you use Capsy.')}<NameCapsule value={capsule} onChange={setCapsule} /></>;
-  else if (step === 'work') {
+  else if (step === 'job') {
+    const options = [
+      { yes: true, icon: 'briefcase', title: 'Yes, I get paid', sub: 'See what is safe to spend until payday' },
+      { yes: false, icon: 'card', title: 'Not right now', sub: 'See the total money in your wallets' },
+    ] as const;
+    body = (
+      <>
+        {head('Do you have a job?', 'You can change this any time in Settings.')}
+        {options.map((o, i) => (
+          <Card key={o.title} i={i} pad={2} style={{ paddingHorizontal: 14, borderWidth: 2, borderColor: working === o.yes ? c.main : c.card }}>
+            <Row icon={o.icon} title={o.title} sub={o.sub} last onPress={() => setWorking(o.yes)}>{working === o.yes && <Icon name="checkCircle" size={22} color={c.main} />}</Row>
+          </Card>
+        ))}
+        <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>Bills, goals and wallets work the same either way.</T>
+      </>
+    );
+  } else if (step === 'work') {
     body = (
       <>
         {head('Where do you work?', 'A company, a client or your own business.')}
@@ -195,14 +216,14 @@ export default function Onboarding() {
   } else
     body = (
       <>
-        <View style={{ gap: 6 }}><T t="large" color="#FFFFFF" center>You and {capsule} are ready</T><T color="#FFFFFF" center>{`Your first cutoff ends in ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}.`}</T></View>
+        <View style={{ gap: 6 }}><T t="large" color="#FFFFFF" center>You and {capsule} are ready</T><T color="#FFFFFF" center>{sum.hasJob ? `Your first cutoff ends in ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}.` : 'All your money is in one place now.'}</T></View>
         <View style={s.center}><Kin size={250} onColor pose="happy" count={streak.count} level={streak.level} /></View>
         <Card style={{ alignItems: 'center', gap: 4, paddingVertical: 20, boxShadow: '0 6px 24px rgba(26,28,30,0.08)' }}>
-          <T t="subStrong" c="slateDeep">Safe to spend until payday</T>
-          <Rolling value={peso(sum.left)} fit={290} />
-          <T t="sub" c="slateDeep">{`${peso(sum.perDay)} a day for ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}`}</T>
+          <T t="subStrong" c="slateDeep">{sum.hasJob ? 'Safe to spend until payday' : 'Total in your wallets'}</T>
+          <Rolling value={peso(sum.hasJob ? sum.left : money.net)} fit={290} />
+          <T t="sub" c="slateDeep">{sum.hasJob ? `${peso(sum.perDay)} a day for ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}` : totalNote(money, wallets.length, peso)}</T>
         </Card>
-        <T c="slateDeep" center style={{ paddingHorizontal: 20 }}>Log something each day to fill up {capsule}. Add your bills next, and Capsy sets that money aside.</T>
+        <T c="slateDeep" center style={{ paddingHorizontal: 20 }}>Log something each day to fill up {capsule}. Add your bills next, and Capsy {sum.hasJob ? 'sets that money aside' : 'reminds you before they are due'}.</T>
       </>
     );
 
@@ -211,7 +232,7 @@ export default function Onboarding() {
       <StatusBar style={colored || c.dark ? 'light' : 'dark'} animated />
       {(step === 'hello' || step === 'done') && <Animated.View entering={FadeIn.duration(350)} exiting={FadeOut.duration(250)} style={StyleSheet.absoluteFill}><LinearGradient colors={[c.main, c.main, c.middle, c.home]} locations={[0, 0.25, 0.41, 0.6]} start={{ x: 0.55, y: 0 }} end={{ x: 0.45, y: 1 }} style={{ flex: 1 }} /></Animated.View>}
       <View style={{ paddingTop: inset.top + 4, height: inset.top + (colored ? 14 : 56), paddingHorizontal: 16 }}>
-        {!colored && <Animated.View entering={FadeIn} style={[s.between]}><Round icon="left" label="Back" onPress={() => go(at - 1)} /><T t="headline">{count ? `Step ${count} of 3` : ''}</T><View style={{ width: 44 }} /></Animated.View>}
+        {!colored && <Animated.View entering={FadeIn} style={[s.between]}><Round icon="left" label="Back" onPress={back} /><T t="headline">{count ? `Step ${count} of 3` : ''}</T><View style={{ width: 44 }} /></Animated.View>}
       </View>
       <Animated.View key={step} style={{ flex: 1 }} entering={at === 0 && forward ? undefined : calm(forward ? SlideInRight : SlideInLeft)} exiting={(forward ? SlideOutLeft : SlideOutRight).duration(260)}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 16, paddingTop: 14, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{body}</ScrollView>

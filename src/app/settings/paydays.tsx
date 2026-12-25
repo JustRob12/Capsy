@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { MainBadge, payDaysText } from '@/components/payday-picker';
-import { Button, Card, Empty, IconTile, Press, Row, s, Screen, T } from '@/components/ui';
+import { Button, Card, IconTile, Press, Row, s, Screen, T } from '@/components/ui';
 import { mainJob, nextPay } from '@/domain/budget';
 import { fromKey, longDate, monthYear } from '@/domain/dates';
 import { peso } from '@/domain/money';
@@ -13,7 +13,13 @@ export default function Paydays() {
   const { jobs } = settings;
   const main = mainJob(settings);
   const add = () => router.push('/settings/job');
-  if (!jobs.length) return <Screen title="Jobs and paydays"><Empty icon="briefcase" title="Where do you work?" text="Add a company, a client or your own business, and when it pays you." action="Add a job" onAction={add} /></Screen>;
+  if (!jobs.length) return (
+    <Screen title="Jobs and paydays">
+      <Card i={0} pad={4} style={{ paddingHorizontal: 16 }}><Row icon="briefcase" title="No job added" sub="Home shows your total money" last /></Card>
+      <Button label="Add a job" kind="soft" onPress={add} />
+      <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>Add a job to see what is safe to spend until payday. You can remove it later.</T>
+    </Screen>
+  );
   return (
     <Screen title="Jobs and paydays">
       {jobs.map((job, i) => (

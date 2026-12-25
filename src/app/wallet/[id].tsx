@@ -10,7 +10,7 @@ import { QrAdder } from '@/components/qr';
 import { Sheet } from '@/components/sheet';
 import { Card, enter, Press, Round, Row, s, Screen, Section, T } from '@/components/ui';
 import { WalletCard } from '@/components/wallet-card';
-import { balance, inPeriod, mainJob, periodFor } from '@/domain/budget';
+import { balance, inPeriod, mainJob, periodFor, periodWord } from '@/domain/budget';
 import { categoryFor } from '@/domain/catalog';
 import { longDate } from '@/domain/dates';
 import { peso, toNumber } from '@/domain/money';
@@ -55,12 +55,12 @@ export default function WalletDetail() {
         <Action icon="pencil" label="Fix balance" onPress={() => setSheet('fix')} />
       </Animated.View>
       {!w.qr && !w.credit && w.provider !== 'Cash' && <Card i={2} pad={4} style={{ paddingHorizontal: 16 }}><Row icon="qr" title="Add your QR code" sub="Show it when someone pays you" chevron last onPress={() => setSheet('qr')} /></Card>}
-      <Section i={2} title="This cutoff" action="See all" onAction={() => router.push({ pathname: '/history', params: { walletId: id } })}>
+      <Section i={2} title={`This ${periodWord(settings)}`} action="See all" onAction={() => router.push({ pathname: '/history', params: { walletId: id } })}>
         <Card pad={4} style={{ paddingHorizontal: 16 }}>
           {list.length ? list.map((e, i) => <EntryRow key={e.id} entry={e} walletId={id} money={money} sub={longDate(new Date(e.date))} note={e.kind === 'transfer' ? 'Transfer' : categoryFor(e.category).name} last={i === list.length - 1} />) : <Row icon="clock" title="Nothing yet" sub="Entries from this wallet show up here" last />}
         </Card>
       </Section>
-      <InputSheet open={sheet === 'fix'} onClose={() => setSheet(undefined)} money title={w.credit ? 'How much do you owe?' : 'What is the real balance?'} sub="Capsy starts from this amount. Your daily amount stays the same." value={String(Math.abs(have))} action="Fix balance" onSave={(v) => { useStore.getState().updateWallet(id, { opening: w.opening + toNumber(v) * (w.credit ? -1 : 1) - have }); toast(`Balance is now ${peso(toNumber(v))}`); }} />
+      <InputSheet open={sheet === 'fix'} onClose={() => setSheet(undefined)} money title={w.credit ? 'How much do you owe?' : 'What is the real balance?'} sub={`Capsy starts from this amount.${settings.jobs.length ? ' Your daily amount stays the same.' : ''}`} value={String(Math.abs(have))} action="Fix balance" onSave={(v) => { useStore.getState().updateWallet(id, { opening: w.opening + toNumber(v) * (w.credit ? -1 : 1) - have }); toast(`Balance is now ${peso(toNumber(v))}`); }} />
       <QrAdder open={sheet === 'qr'} onClose={() => setSheet(undefined)} onSave={(qr) => { useStore.getState().updateWallet(id, { qr }); toast('QR code saved'); }} />
       <Sheet open={sheet === 'more'} onClose={() => setSheet(undefined)} title={w.name}>
         <View>

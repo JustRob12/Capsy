@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
@@ -12,14 +12,14 @@ import { EntryRow } from '@/components/entry-row';
 import { GoalRow } from '@/components/goal-row';
 import { Icon } from '@/components/icon';
 import { Kin } from '@/components/kin';
-import { pickPlay, STAGE, useKinPlay } from '@/components/kin-play';
+import { KIN_SCALE, pickPlay, STAGE, useKinPlay } from '@/components/kin-play';
 import { dismiss } from '@/components/overlays';
 import { StreakDays } from '@/components/streak-days';
 import { Sheet } from '@/components/sheet';
-import { Button, Card, cheer, enter, Fade, LightStatus, Press, Rolling, Round, Row, s, Section, T, TAB_SPACE } from '@/components/ui';
+import { Button, Card, cheer, enter, Fade, LightStatus, Press, Rolling, Round, Row, s, Section, Segmented, T, TAB_SPACE } from '@/components/ui';
 import { SOFT } from '@/motion';
-import { billsIn, dueSoon, goalBalance, mainJob, nextPayday, nextPays, previousPeriod, upcoming, type Summary } from '@/domain/budget';
-import { clock, dayKey, daysBetween, dueWords, inDays, longDate, shortDate } from '@/domain/dates';
+import { billsIn, daysOf, dueSoon, goalBalance, jobKey, mainJob, nextPayday, nextPays, previousPeriod, totalNote, totals, upcoming, type Summary } from '@/domain/budget';
+import { addDays, clock, dayKey, daysBetween, dueWords, fromKey, inDays, longDate, MONTHS, shortDate } from '@/domain/dates';
 import { refreshNow, useData, useMoney, useNow, useStore, useStreak, useSummary } from '@/store';
 import { alpha, TYPE, useColors } from '@/theme';
 
@@ -28,6 +28,20 @@ function Part({ share, color, i }: { share: number; color: string; i: number }) 
   useEffect(() => { g.set(withDelay(250 + i * 90, withSpring(Math.max(0.01, share), SOFT))); }, [share, i, g]);
   const a = useAnimatedStyle(() => ({ flexGrow: Math.max(0.01, g.value) }));
   return <Animated.View style={[{ flexBasis: 6, height: 16, borderRadius: 6, backgroundColor: color }, a]} />;
+}
+
+/** Amounts side by side, each with the color it has in the bar or the chart. */
+function Figures({ list, money }: { list: { name: string; value: number; color: string }[]; money: (n: number) => string }) {
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {list.map((p) => (
+        <View key={p.name} style={{ flex: 1, gap: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.color }} /><T t="foot" c="slateDeep">{p.name}</T></View>
+          <T t="subStrong" numberOfLines={1} adjustsFontSizeToFit>{money(p.value)}</T>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /** Every step from pay to the daily amount, with the person's own numbers. */
@@ -84,11 +98,17 @@ export default function Home() {
   const hour = now.getHours();
   const hello = fresh ? 'Welcome' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const pace = Math.floor((sum.income - sum.bills) / sum.period.days);
-  const over = sum.left < 0;
-  const day = sum.byDay.find((d) => d.key === open);
+  const { hasJob } = sum;
+  const over = hasJob && sum.left < 0;
+  const total = !hasJob || settings.homeView === 'total';
+  const all = totals(wallets, entries);
+  // Without a payday there is nothing to count down to, so the chart looks back instead.
+  const days = useMemo(() => (hasJob ? sum.byDay : daysOf(entries, addDays(fromKey(today), -14), 15)), [hasJob, sum.byDay, entries, today]);
+  const day = days.find((d) => d.key === open);
   const job = mainJob(settings);
   const last = previousPeriod(sum.period, job);
-  const recap = settings.reminders.recap && settings.recapSeen !== last.key && !!settings.startedAt && new Date(settings.startedAt) <= last.start && entries.some((e) => new Date(e.date) < sum.period.start);
+  // A job that was just added has no full cutoff to look back on yet.
+  const recap = hasJob && settings.paydaysDone.includes(jobKey(job, last.key)) && settings.reminders.recap && settings.recapSeen !== last.key && !!settings.startedAt && new Date(settings.startedAt) <= last.start && entries.some((e) => new Date(e.date) < sum.period.start);
   const pays = nextPays(settings, now).slice(0, 4);
 
   const [play, setPlay] = useState(() => pickPlay(hour));
@@ -116,9 +136,14 @@ export default function Home() {
     { name: 'Spent', value: sum.spent, color: c.soft },
     { name: over ? 'Over' : 'Left', value: Math.abs(sum.left), color: over ? c.overFill : c.main },
   ];
+  const month = [
+    { name: 'Came in', value: sum.extra, color: c.dark ? '#4DB87F' : '#3DAA6D' },
+    { name: 'Spent', value: sum.spent, color: c.soft },
+    { name: 'Bills left', value: due.reduce((n, b) => n + b.bill.amount, 0), color: c.tile },
+  ];
   const lift = { boxShadow: c.dark ? undefined : '0 4px 16px rgba(26,28,30,0.06)' };
   const until = shortDate(nextPayday(sum.period));
-  const room = { maxWidth: width - 170 };
+  const room = { maxWidth: width - 164 };
   const NextPay = pays.length > 0 && (
     <Card i={fresh ? 4 : 3} pad={0} style={lift}>
       <View style={[s.between, { paddingHorizontal: 16, paddingTop: 14 }]}><T t="headline">Next payday</T><Press hitSlop={12} onPress={() => (pays.length === 1 ? router.push({ pathname: '/payday', params: { job: pays[0].job.id } }) : router.push('/settings/paydays'))}><T t="subStrong" c="deep">Change</T></Press></View>
@@ -130,14 +155,18 @@ export default function Home() {
     </Card>
   );
 
+  const AddJob = !hasJob && (
+    <Card i={4} pad={4} style={[lift, { paddingHorizontal: 16 }]}><Row icon="briefcase" title="Got a job or regular pay?" sub="Add it to see what is safe to spend" last chevron onPress={() => router.push('/settings/job')} /></Card>
+  );
+
   // With nothing left before payday, the next bills after it still show.
   const later = upcoming(bills, sum.period, now).slice(0, 3);
   const list = due.length ? due : later;
   const Bills = (
-    <Section i={5} title={bills.length && !due.length ? 'Next bills' : 'Due before payday'} action={bills.length ? 'See all' : undefined} onAction={() => router.navigate({ pathname: '/plan', params: { tab: 'Bills' } })}>
+    <Section i={5} title={bills.length && !due.length ? 'Next bills' : hasJob ? 'Due before payday' : 'Bills this month'} action={bills.length ? 'See all' : undefined} onAction={() => router.navigate({ pathname: '/plan', params: { tab: 'Bills' } })}>
       <Card pad={4} style={[lift, { paddingHorizontal: 16 }]}>
         {list.length ? list.map((b, i) => <BillRow key={b.bill.id} bill={b.bill} date={b.date} last={i === list.length - 1} money={money} />)
-          : <Row icon="calendar" title="Add your bills" sub="Set them aside on payday" last chevron onPress={() => router.push('/bill')} />}
+          : <Row icon="calendar" title="Add your bills" sub={hasJob ? 'Set them aside on payday' : 'Get a reminder before each one'} last chevron onPress={() => router.push('/bill')} />}
       </Card>
     </Section>
   );
@@ -168,24 +197,34 @@ export default function Home() {
             <Round icon="person" label="Settings" color="#FFFFFF" bg={alpha('#FFFFFF', 0.24)} onPress={() => router.push('/settings')} />
           </Animated.View>
 
+          {hasJob && (
+            <Animated.View entering={enter(1)} style={{ width: 252 }}>
+              <Segmented fit onColor items={[{ value: 'spend', label: 'Safe to spend' }, { value: 'total', label: 'Total money' }]} value={settings.homeView} onChange={(homeView) => useStore.getState().set({ homeView })} />
+            </Animated.View>
+          )}
+
           <View>
             {/* Tall enough that the capsule stays below the buttons above it. */}
-            <Animated.View entering={enter(1)} style={{ paddingLeft: 4, paddingBottom: 14, minHeight: STAGE.above + 2, justifyContent: 'center', alignItems: 'flex-start' }}>
-              <Press onPress={toggle} hitSlop={10} accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'} style={[s.row, room, { gap: 7 }]}><T t="subStrong" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{over ? 'Over your plan until' : 'Safe to spend until'} {until}</T><Icon name={hidden ? 'eyeOff' : 'eye'} size={18} color="#FFFFFF" /></Press>
-              <View style={{ minHeight: TYPE.display.lineHeight, justifyContent: 'center' }}><Rolling value={money(Math.abs(sum.left))} color="#FFFFFF" hidden={hidden} fit={width - 206} /></View>
-              <Press onPress={() => setSheet('how')} hitSlop={10} accessibilityLabel="How safe to spend works" style={[s.row, room, { gap: 7 }]}><T t="subStrong" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{over ? 'See what went into it' : `${money(sum.perDay)} a day for ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}`}</T><Icon name="help" size={16} color="#FFFFFF" /></Press>
+            <Animated.View entering={enter(1)} style={{ paddingLeft: 4, paddingBottom: 14, minHeight: STAGE.above * KIN_SCALE + 2, justifyContent: 'center', alignItems: 'flex-start' }}>
+              <Press onPress={toggle} hitSlop={10} accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'} style={[s.row, room, { gap: 7 }]}><T t="subStrong" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{total ? (hasJob ? 'In all your wallets' : 'Total in your wallets') : `${over ? 'Over your plan until' : 'Until'} ${until}`}</T><Icon name={hidden ? 'eyeOff' : 'eye'} size={18} color="#FFFFFF" /></Press>
+              <View style={{ minHeight: TYPE.display.lineHeight, justifyContent: 'center' }}><Rolling value={money(total ? all.net : Math.abs(sum.left))} color="#FFFFFF" hidden={hidden} fit={width - 192} /></View>
+              {total ? (
+                <Press onPress={() => (wallets.length ? router.navigate('/wallets') : router.push('/wallet/choose'))} hitSlop={10} style={room}><T t="subStrong" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit>{wallets.length ? totalNote(all, wallets.length, money) : 'Add a wallet to start'}</T></Press>
+              ) : (
+                <Press onPress={() => setSheet('how')} hitSlop={10} accessibilityLabel="How safe to spend works" style={[s.row, room, { gap: 7 }]}><T t="subStrong" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{over ? 'See what went into it' : `${money(sum.perDay)} a day for ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}`}</T><Icon name="help" size={16} color="#FFFFFF" /></Press>
+              )}
             </Animated.View>
             {/* These take no room. They sit on the top edge of the card, behind it and in front of it. */}
             {plays && kin.back}
             <View pointerEvents="box-none" style={{ height: 0, zIndex: 1 }}>
               {plays ? kin.front : (
-                <Animated.View key={hidden ? 'hide' : 'wait'} entering={FadeIn.duration(300)} style={{ position: 'absolute', right: -2, top: -129 }}>
-                  <Kin size={142} onColor pose={hidden ? 'hide' : over ? 'low' : 'wave'} level={streak.level} count={streak.count} still={!focused} />
+                <Animated.View key={hidden ? 'hide' : 'wait'} entering={FadeIn.duration(300)} style={{ position: 'absolute', right: -2, top: -129 * KIN_SCALE }}>
+                  <Kin size={142 * KIN_SCALE} onColor pose={hidden ? 'hide' : over ? 'low' : 'wave'} level={streak.level} count={streak.count} still={!focused} />
                 </Animated.View>
               )}
             </View>
             <Card i={2} style={[lift, { paddingBottom: 10, paddingHorizontal: 13 }]}>
-              <DayBars days={sum.byDay} active={today} onDay={setOpen} money={money} />
+              <DayBars days={days} active={today} onDay={setOpen} money={money} />
             </Card>
           </View>
 
@@ -208,7 +247,7 @@ export default function Home() {
                 <T t="sub" c="slateDeep">Log an expense or income, make a transfer, or start a goal. Your first one starts your streak.</T>
                 <Button label="Add an expense" onPress={() => router.push('/add')} style={{ marginTop: 4 }} />
               </Card>
-              {NextPay}
+              {NextPay || AddJob}
               {!wallets.length && <Card i={5} pad={4} style={[lift, { paddingHorizontal: 16 }]}><Row icon="card" title="Add a wallet" sub="Bank, e-bank or cash" last chevron onPress={() => router.push('/wallet/choose')} /></Card>}
               {Bills}
               {Goals}
@@ -216,21 +255,25 @@ export default function Home() {
           ) : (
             <>
               {NextPay}
-              <Card i={4} style={[lift, { gap: 14 }]}>
-                <Press scale={0.98} style={s.between} onPress={() => router.push('/forecast')}>
-                  <T t="headline">Where {money(sum.income)} goes</T>
-                  <Icon name="right" size={15} color={c.slateDeep} />
-                </Press>
-                <View style={{ flexDirection: 'row', gap: 3 }}>{parts.map((p, i) => <Part key={i} i={i} share={p.value / Math.max(1, sum.income)} color={p.color} />)}</View>
-                <View style={{ flexDirection: 'row' }}>
-                  {parts.map((p) => (
-                    <View key={p.name} style={{ flex: 1, gap: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.color }} /><T t="foot" c="slateDeep">{p.name}</T></View>
-                      <T t="subStrong" numberOfLines={1} adjustsFontSizeToFit>{money(p.value)}</T>
-                    </View>
-                  ))}
-                </View>
-              </Card>
+              {hasJob ? (
+                <Card i={4} style={[lift, { gap: 14 }]}>
+                  <Press scale={0.98} style={s.between} onPress={() => router.push('/forecast')}>
+                    <T t="headline">Where {money(sum.income)} goes</T>
+                    <Icon name="right" size={15} color={c.slateDeep} />
+                  </Press>
+                  <View style={{ flexDirection: 'row', gap: 3 }}>{parts.map((p, i) => <Part key={i} i={i} share={p.value / Math.max(1, sum.income)} color={p.color} />)}</View>
+                  <Figures list={parts} money={money} />
+                </Card>
+              ) : (
+                <Card i={3} style={[lift, { gap: 12 }]}>
+                  <Press scale={0.98} style={s.between} onPress={() => router.navigate('/insights')}>
+                    <T t="headline">{MONTHS[now.getMonth()]} so far</T>
+                    <Icon name="right" size={15} color={c.slateDeep} />
+                  </Press>
+                  <Figures list={month} money={money} />
+                </Card>
+              )}
+              {AddJob}
               {Bills}
               {Goals}
             </>
@@ -239,10 +282,10 @@ export default function Home() {
       </ScrollView>
       <Fade color={c.home} height={TAB_SPACE + inset.bottom + 10} />
 
-      <Sheet open={!!day} onClose={() => setOpen(undefined)} title={day && longDate(day.date)} sub={day && (day.came ? `${money(day.came)} came in, ${day.spent ? money(day.spent) : 'nothing'} spent` : day.spent === 0 ? (day.date > now ? 'This day is still ahead' : 'Nothing spent') : `${money(day.spent)} spent, ${money(Math.abs(day.spent - pace))} ${day.spent > pace ? 'over' : 'under'} the daily pace`)}>
+      <Sheet open={!!day} onClose={() => setOpen(undefined)} title={day && longDate(day.date)} sub={day && (day.came ? `${money(day.came)} came in, ${day.spent ? money(day.spent) : 'nothing'} spent` : day.spent === 0 ? (day.date > now ? 'This day is still ahead' : 'Nothing spent') : !hasJob ? `${money(day.spent)} spent` : `${money(day.spent)} spent, ${money(Math.abs(day.spent - pace))} ${day.spent > pace ? 'over' : 'under'} the daily pace`)}>
         {day && (
           <>
-            <DayBars days={sum.byDay} strong={open} active={open} height={72} onDay={setOpen} money={money} />
+            <DayBars days={days} strong={open} active={open} height={72} onDay={setOpen} money={money} />
             {day.entries.length + day.income.length > 0 && (
               <ScrollView style={{ maxHeight: 230 }} showsVerticalScrollIndicator={false}>
                 {[...day.income, ...day.entries].map((e, i, all) => <EntryRow key={e.id} entry={e} note={clock(new Date(e.date))} plain={!day.came} last={i === all.length - 1} money={money} />)}

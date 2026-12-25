@@ -33,7 +33,7 @@ function Side({ wallet, label, after, onPress }: { wallet: Wallet; label: string
 export default function Transfer() {
   const c = useColors();
   const p = useLocalSearchParams<{ from?: string; to?: string; amount?: string }>();
-  const { wallets, entries } = useStore();
+  const { wallets, entries, settings } = useStore();
   const [typed, setTyped] = useState(p.amount ?? '');
   const [fromId, setFrom] = useState(p.from ?? wallets.find((w) => w.id !== p.to && !w.credit)?.id);
   const [toId, setTo] = useState(p.to ?? wallets.find((w) => w.id !== fromId)?.id);
@@ -66,7 +66,7 @@ export default function Transfer() {
           <Press scale={0.85} onPress={swap} accessibilityLabel="Swap the wallets"><Animated.View style={[s.center, { width: 48, height: 48, borderRadius: 24, backgroundColor: c.card }, spin]}><Icon name="swap" size={20} color={c.main} /></Animated.View></Press>
         </View>
       </Animated.View>
-      <Animated.View entering={enter(1)}><Amount typed={typed} small hint={!from.credit && amount > have ? `${from.name} has only ${peso(have)}.` : 'Moving money does not change what is safe to spend.'} /></Animated.View>
+      <Animated.View entering={enter(1)}><Amount typed={typed} small hint={!from.credit && amount > have ? `${from.name} has only ${peso(have)}.` : settings.jobs.length ? 'Moving money does not change what is safe to spend.' : 'Moving money does not change your total.'} /></Animated.View>
       <View style={{ flex: 1 }} />
       <Animated.View entering={enter(2)}><Keypad onKey={(k) => setTyped(typeKey(typed, k))} /></Animated.View>
       <WalletSheet open={!!pick} onClose={() => setPick(undefined)} title={pick === 'from' ? 'Move from' : 'Move to'} value={pick === 'from' ? fromId : toId} hide={pick === 'from' ? toId : fromId} onPick={pick === 'from' ? setFrom : setTo} />

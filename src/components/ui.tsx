@@ -143,7 +143,7 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 }
 
 /** The white pill slides to the chosen option. */
-export function Segmented<V extends string>({ items, value, onChange, disabled, fit }: { items: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: boolean; /** Gives longer words more room. */ fit?: boolean }) {
+export function Segmented<V extends string>({ items, value, onChange, disabled, fit, onColor }: { items: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: boolean; /** Gives longer words more room. */ fit?: boolean; /** On the orange part of Home. */ onColor?: boolean }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const at = Math.max(0, items.findIndex((i) => i.value === value));
@@ -154,11 +154,11 @@ export function Segmented<V extends string>({ items, value, onChange, disabled, 
   const x = ((w - 6) * parts.slice(0, at).reduce((a, b) => a + b, 0)) / all;
   const pill = useAnimatedStyle(() => ({ width: withSpring(each, SPRING), transform: [{ translateX: withSpring(x, SPRING) }] }));
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist" style={{ height: 40, borderRadius: 20, padding: 3, backgroundColor: c.line, flexDirection: 'row' }}>
-      {w > 0 && <Animated.View style={[{ position: 'absolute', top: 3, left: 3, height: 34, borderRadius: 17, backgroundColor: c.selected }, pill]} />}
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist" style={{ height: 40, borderRadius: 20, padding: 3, backgroundColor: onColor ? alpha('#FFFFFF', 0.24) : c.line, flexDirection: 'row' }}>
+      {w > 0 && <Animated.View style={[{ position: 'absolute', top: 3, left: 3, height: 34, borderRadius: 17, backgroundColor: onColor ? '#FFFFFF' : c.selected }, pill]} />}
       {items.map((i, n) => (
         <Pressable key={i.value} disabled={disabled} accessibilityRole="tab" accessibilityState={{ selected: i.value === value }} onPress={() => { if (i.value !== value) { tap(); onChange(i.value); } }} style={[s.center, { flex: parts[n] }]}>
-          <T t="subStrong" c={i.value === value ? 'ink' : 'slateDeep'} numberOfLines={1}>{i.label}</T>
+          <T t="subStrong" c={i.value === value ? 'ink' : 'slateDeep'} color={onColor ? (i.value === value ? '#232526' : '#FFFFFF') : undefined} numberOfLines={1}>{i.label}</T>
         </Pressable>
       ))}
     </View>

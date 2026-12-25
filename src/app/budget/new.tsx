@@ -5,6 +5,7 @@ import { IconPicker } from '@/components/icon-picker';
 import { confirm, toast } from '@/components/overlays';
 import { InputSheet } from '@/components/pickers';
 import { Button, Card, cheer, IconTile, Press, Rolling, Round, Row, s, Screen, T, Toggle } from '@/components/ui';
+import { periodWord } from '@/domain/budget';
 import { categoryFor, expenseCategories, PRESET_ICONS, READY_MADE } from '@/domain/catalog';
 import { peso, toNumber } from '@/domain/money';
 import { newId, useStore } from '@/store';
@@ -13,7 +14,9 @@ import { TYPE, useColors } from '@/theme';
 export default function PresetForm() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { budgets, presets } = useStore((x) => x.settings);
+  const settings = useStore((x) => x.settings);
+  const { budgets, presets } = settings;
+  const word = periodWord(settings);
   const old = presets.find((p) => p.id === id);
   const [name, setName] = useState(old?.name ?? '');
   const [icon, setIcon] = useState(old?.icon ?? PRESET_ICONS[0]);
@@ -51,11 +54,11 @@ export default function PresetForm() {
       </Card>
       <Card i={1} style={s.between}>
         <Round icon="minus" label="Less" color={c.main} bg={c.tint} onPress={() => setAmount(Math.max(50, amount - (amount <= 1000 ? 50 : 100)))} />
-        <Press onPress={() => setTyping(true)} accessibilityLabel="Type the amount" style={{ alignItems: 'center' }}><Rolling t="large" value={peso(amount)} fit={190} /><T t="sub" c="slateDeep">each cutoff</T></Press>
+        <Press onPress={() => setTyping(true)} accessibilityLabel="Type the amount" style={{ alignItems: 'center' }}><Rolling t="large" value={peso(amount)} fit={190} /><T t="sub" c="slateDeep">each {word}</T></Press>
         <Round icon="plus" label="More" color={c.main} bg={c.tint} onPress={() => setAmount(amount + step)} />
       </Card>
-      <Card i={2} pad={4} style={{ paddingHorizontal: 16 }}><Row title="Add it to this cutoff too" sub="Or keep it in My presets for later" last><Toggle label="Add it to this cutoff too" value={use} onChange={setUse} /></Row></Card>
-      <InputSheet open={typing} onClose={() => setTyping(false)} money title="How much each cutoff?" value={String(amount)} onSave={(v) => { if (toNumber(v) >= 1) setAmount(toNumber(v)); }} />
+      <Card i={2} pad={4} style={{ paddingHorizontal: 16 }}><Row title={`Add it to this ${word} too`} sub="Or keep it in My presets for later" last><Toggle label={`Add it to this ${word} too`} value={use} onChange={setUse} /></Row></Card>
+      <InputSheet open={typing} onClose={() => setTyping(false)} money title={`How much each ${word}?`} value={String(amount)} onSave={(v) => { if (toNumber(v) >= 1) setAmount(toNumber(v)); }} />
     </Screen>
   );
 }

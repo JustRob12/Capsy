@@ -30,9 +30,12 @@ const paydays = (day: Date, r: PayRule) => {
 };
 export const paydaysAround = (day: Date, r: PayRule) => paydays(day, r).map((p) => p.date);
 
-const NO_JOB: Job = { id: '', name: '', schedule: 'twice', payDays: [15, 30], fridayBefore: false, takeHome: 0, since: '' };
+/** Without a job there is no payday, so everything runs by calendar month. */
+const NO_JOB: Job = { id: '', name: '', schedule: 'monthly', payDays: [1], fridayBefore: false, takeHome: 0, since: '' };
 /** The job whose payday resets spending. */
 export const mainJob = (s: Pick<Settings, 'jobs'>) => s.jobs.find((j) => j.main) ?? s.jobs[0] ?? NO_JOB;
+/** What to call the days between resets. */
+export const periodWord = (s: Pick<Settings, 'jobs'>) => (s.jobs.length ? 'cutoff' : 'month');
 export const jobKey = (job: Pick<Job, 'id'>, day: string) => `${job.id}:${day}`;
 export const nextPay = (job: Job, now: Date) => {
   const today = startOfDay(now);
@@ -102,7 +105,7 @@ export const periodFor = (now: Date, s: PayRule): Period => {
 export const previousPeriod = (p: Period, s: PayRule) => periodFor(addDays(p.start, -1), s);
 export const nextPayday = (p: Period) => addDays(p.end, 1);
 
-export const inPeriod = (iso: string, p: Period) => {
+export const inPeriod = (iso: string, p: Pick<Period, 'start' | 'end'>) => {
   const d = startOfDay(new Date(iso));
   return d >= p.start && d <= p.end;
 };
@@ -146,6 +149,19 @@ export const dueSoon = (bills: Bill[], p: Period, now: Date) => {
   ].map(({ bill, date }) => ({ bill, date })).sort((a, b) => a.date.getTime() - b.date.getTime());
 };
 
+/** What was spent and what came in on each day, from the given day on. */
+export const daysOf = (entries: Entry[], start: Date, count: number) => {
+  const mine = entries.filter((e) => inPeriod(e.date, { start, end: addDays(start, count - 1) }));
+  return Array.from({ length: count }, (_, i) => {
+    const date = addDays(start, i);
+    const key = dayKey(date);
+    const today = mine.filter((e) => dayKey(new Date(e.date)) === key);
+    const list = today.filter(isEveryday);
+    const income = today.filter((e) => e.kind === 'income');
+    return { date, key, entries: list, spent: list.reduce((n, e) => n + e.amount, 0), income, came: income.reduce((n, e) => n + e.amount, 0) };
+  });
+};
+
 export type Summary = ReturnType<typeof summarize>;
 export const summarize = (data: Data, now: Date, p = periodFor(now, mainJob(data.settings))) => {
   const { settings, entries, bills } = data;
@@ -161,16 +177,10 @@ export const summarize = (data: Data, now: Date, p = periodFor(now, mainJob(data
   const spent = everyday.reduce((n, e) => n + e.amount, 0);
   const left = income - billsTotal - spent;
   const daysLeft = Math.min(p.days, Math.max(1, daysBetween(startOfDay(now), p.end) + 1));
-  const byDay = Array.from({ length: p.days }, (_, i) => {
-    const date = addDays(p.start, i);
-    const key = dayKey(date);
-    const list = everyday.filter((e) => dayKey(new Date(e.date)) === key);
-    const income = mine.filter((e) => e.kind === 'income' && dayKey(new Date(e.date)) === key);
-    return { date, key, entries: list, spent: list.reduce((n, e) => n + e.amount, 0), income, came: income.reduce((n, e) => n + e.amount, 0) };
-  });
+  const byDay = daysOf(mine, p.start, p.days);
   const byCategory: Partial<Record<CategoryId, number>> = {};
   for (const e of everyday) byCategory[e.category] = (byCategory[e.category] ?? 0) + e.amount;
-  return { period: p, pay, extra, carried, income, bills: billsTotal, spent, left, daysLeft, perDay: Math.floor(Math.max(0, left) / daysLeft), byDay, byCategory };
+  return { hasJob: !!job.id, period: p, pay, extra, carried, income, bills: billsTotal, spent, left, daysLeft, perDay: Math.floor(Math.max(0, left) / daysLeft), byDay, byCategory };
 };
 
 export const balance = (w: Wallet, entries: Entry[]) =>
@@ -189,6 +199,10 @@ export const totals = (wallets: Wallet[], entries: Entry[]) => {
   }
   return { owned, owed, net: owned - owed };
 };
+
+/** The line under the total: what is owed on credit cards, or how many wallets it covers. */
+export const totalNote = ({ owned, owed }: ReturnType<typeof totals>, count: number, money: (n: number) => string) =>
+  owed ? `${money(owned)} minus ${money(owed)} owed` : `In ${count} ${count === 1 ? 'wallet' : 'wallets'}`;
 
 export const goalBalance = (g: Pick<Goal, 'walletId'>, wallets: Wallet[], entries: Entry[]) => {
   if (g.walletId === ALL_WALLETS) return totals(wallets, entries).net;

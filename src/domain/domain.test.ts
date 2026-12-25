@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, billsIn, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextDues, nextPay, nextPays, partOfPay, paydayEntries, perMonth, periodFor, reschedule, summarize, totals, upcoming } from './budget';
+import { balance, billsIn, daysOf, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextDues, nextPay, nextPays, partOfPay, paydayEntries, perMonth, periodFor, reschedule, periodWord, summarize, totalNote, totals, upcoming } from './budget';
 import { providerFor } from './catalog';
 import type { Entry } from './types';
 import { addDays, dayKey, fromKey } from './dates';
@@ -114,6 +114,27 @@ describe('the numbers on Home', () => {
     const f = forecast(data, now);
     expect(f.points).toHaveLength(31);
     expect(f.points.at(-1)!.money - 90240).toBe(f.events.reduce((n, e) => n + e.amount, 0));
+  });
+});
+
+describe('without a job', () => {
+  const base = sampleData(now);
+  const data = { ...base, settings: { ...base.settings, jobs: [] } };
+  it('runs by calendar month and plans no pay', () => {
+    const s = summarize(data, now);
+    expect([s.hasJob, s.period.key, dayKey(s.period.end), s.pay]).toEqual([false, '2026-12-01', '2026-12-31', 0]);
+    expect([periodWord(data.settings), periodWord(base.settings)]).toEqual(['month', 'cutoff']);
+    expect(paydayEntries(data, new Date(2027, 1, 3), () => 'x')).toEqual({ entries: [], done: [] });
+    expect(forecast(data, now).events.every((e) => e.amount < 0)).toBe(true);
+  });
+  it('shows the last 15 days, today included', () => {
+    const days = daysOf(data.entries, addDays(fromKey('2026-12-22'), -14), 15);
+    expect([days[0].key, days[14].key]).toEqual(['2026-12-08', '2026-12-22']);
+    expect(days[7].came).toBe(28500);
+  });
+  it('says what is owed, or how many wallets there are', () => {
+    expect(totalNote(totals(data.wallets, data.entries), 5, peso)).toBe('₱90,240 minus ₱6,120 owed');
+    expect(totalNote({ owned: 10, owed: 0, net: 10 }, 1, peso)).toBe('In 1 wallet');
   });
 });
 

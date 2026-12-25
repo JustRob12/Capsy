@@ -42,7 +42,8 @@ export const planReminders = (now = new Date()) => {
       // A few months ahead, so reminders keep coming when the app is not opened for a while.
       for (const due of nextDues(b, now, 3))
         list.push({ id: `bill-${b.id}-${dayKey(due)}`, date: at(addDays(due, -REMIND_DAYS), 9), title: `${b.name} ${dueWords(REMIND_DAYS)}`, body: `${peso(b.amount)}, due ${longDate(due)}.`, url: '/notices', channel: BILLS });
-  if (reminders.daily)
+  // The daily amount and the recap follow paydays, so they wait until there is a job.
+  if (reminders.daily && sum.hasJob)
     for (let i = 0; i <= Math.min(13, daysBetween(startOfDay(now), sum.period.end)); i++) {
       const day = addDays(now, i);
       const left = daysBetween(day, sum.period.end) + 1;
@@ -54,7 +55,7 @@ export const planReminders = (now = new Date()) => {
       if (i === 0 && data.entries.some((e) => e.kind === 'expense' && dayKey(new Date(e.date)) === dayKey(now))) continue;
       list.push({ id: `log-${dayKey(day)}`, date: at(day, 20), title: 'What did you spend today?', body: `Log it now and ${data.settings.capsule} stays up to date.`, url: '/add' });
     }
-  if (reminders.recap) list.push({ id: 'recap', date: at(nextPayday(sum.period), 9), title: 'Payday recap', body: 'See how you did this cutoff.', url: '/recap' });
+  if (reminders.recap && sum.hasJob) list.push({ id: 'recap', date: at(nextPayday(sum.period), 9), title: 'Payday recap', body: 'See how you did this cutoff.', url: '/recap' });
   return list.filter((r) => r.date > now).sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 50);
 };
 

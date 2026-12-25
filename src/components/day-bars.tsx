@@ -51,7 +51,7 @@ export function DayBars({ days, active, strong, height = 102, onDay, white, mone
     <View style={{ gap: 6 }}>
     <View style={{ flexDirection: 'row' }}>
       {days.map((d, i) => (
-        <Column key={d.key} say={`${longDate(d.date)}, ${money(d.spent)} spent${d.came && !white ? `, ${money(d.came)} came in` : ''}`} day={white ? { ...d, came: 0 } : d} i={i} count={days.length} max={max} maxCame={maxCame} height={height} active={d.key === active} strong={d.key === strong} label={d.key === active || i % every === 0} colors={colors} onPress={onDay && (() => onDay(d.key))} />
+        <Column key={d.key} say={`${longDate(d.date)}, ${money(d.spent)} spent${d.came && !white ? `, ${money(d.came)} came in` : ''}`} day={white ? { ...d, came: 0 } : d} i={i} count={days.length} max={max} maxCame={maxCame} height={height} active={d.key === active} strong={d.key === strong} label={d.key === active || (i % every === 0 && (every === 1 || (days[i - 1]?.key !== active && days[i + 1]?.key !== active)))} colors={colors} onPress={onDay && (() => onDay(d.key))} />
       ))}
     </View>
       {income && (

@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } fro
 import { Icon } from '@/components/icon';
 import { Bar, Card, Empty, Round, Row, s, Screen, T } from '@/components/ui';
 import { SOFT } from '@/motion';
-import { inPeriod, isEveryday, mainJob, previousPeriod, type Period } from '@/domain/budget';
+import { inPeriod, isEveryday, mainJob, periodWord, previousPeriod, type Period } from '@/domain/budget';
 import { categoryFor } from '@/domain/catalog';
 import { addDays, daysBetween, shortDate, startOfDay } from '@/domain/dates';
 import { peso, short } from '@/domain/money';
@@ -33,6 +33,7 @@ export default function Insights() {
   const now = useNow();
   const sum = useSummary();
   const job = mainJob(data.settings);
+  const word = periodWord(data.settings);
   const spend = data.entries.filter(isEveryday);
   const spentIn = (p: Period) => spend.reduce((n, e) => (inPeriod(e.date, p) ? n + e.amount : n), 0);
   const list = [{ p: sum.period, value: sum.spent }];
@@ -45,7 +46,7 @@ export default function Insights() {
   const upTo = last && addDays(last.start, Math.min(last.days - 1, daysBetween(sum.period.start, startOfDay(now))));
   const then = last && upTo ? spend.reduce((n, e) => (inPeriod(e.date, { ...last, end: upTo }) ? n + e.amount : n), 0) : 0;
   const diff = sum.spent - then;
-  const title = !last ? 'Your first cutoff so far' : Math.abs(diff) < 1 ? 'Same as this point last cutoff' : `${peso(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than this point last cutoff`;
+  const title = !last ? `Your first ${word} so far` : Math.abs(diff) < 1 ? `Same as this point last ${word}` : `${peso(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than this point last ${word}`;
   const cats = (Object.entries(sum.byCategory) as [CategoryId, number][]).sort((a, b) => b[1] - a[1]);
   const tones = [c.main, c.soft, c.slate, c.tile];
   const max = Math.max(1, ...list.map((x) => x.value));
@@ -54,7 +55,7 @@ export default function Insights() {
       {!spend.length ? <Empty icon="chart" title="Nothing to compare yet" text="Log a few expenses and Capsy shows where your money goes." action="Add an expense" onAction={() => router.push('/add')} /> : (
         <>
           <Card i={0} style={{ gap: 18 }}>
-            <View style={{ gap: 2 }}><T t="title">{title}</T><T t="sub" c="slateDeep">Everyday spending, by payday period</T></View>
+            <View style={{ gap: 2 }}><T t="title">{title}</T><T t="sub" c="slateDeep">{sum.hasJob ? 'Everyday spending, by payday period' : 'Everyday spending, by month'}</T></View>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 172, gap: 6 }}>{list.map((x, i) => <Column key={x.p.key} i={i} value={x.value} max={max} now={i === list.length - 1} label={i === list.length - 1 ? 'Now' : shortDate(x.p.start)} />)}</View>
           </Card>
           {cats.length > 0 && (

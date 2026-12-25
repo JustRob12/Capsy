@@ -31,11 +31,12 @@ function Bills({ data, now, period }: { data: Data; now: Date; period: Period })
   const here = billsIn(bills, period);
   const left = here.filter((b) => !b.paid).reduce((n, b) => n + b.bill.amount, 0);
   const next = upcoming(bills, period, now);
-  if (!bills.length) return <Empty icon="calendar" title="Add your bills" text="Capsy sets them aside on payday, so the rest is truly yours to spend." action="Add a bill" onAction={() => router.push('/bill')} />;
+  const hasJob = data.settings.jobs.length > 0;
+  if (!bills.length) return <Empty icon="calendar" title="Add your bills" text={hasJob ? 'Capsy sets them aside on payday, so the rest is truly yours to spend.' : 'See what is due this month, and get a reminder before each one.'} action="Add a bill" onAction={() => router.push('/bill')} />;
   return (
     <>
       <Card i={1} style={{ gap: 14 }}>
-        <View><T t="subStrong" c="slateDeep">Left to pay before payday</T><Rolling t="large" value={peso(left)} /><T t="foot" c="slateDeep">Already set aside, so it is not in your daily amount.</T></View>
+        <View><T t="subStrong" c="slateDeep">{hasJob ? 'Left to pay before payday' : 'Left to pay this month'}</T><Rolling t="large" value={peso(left)} /><T t="foot" c="slateDeep">{hasJob ? 'Already set aside, so it is not in your daily amount.' : 'Not paid yet, so it is still in your total.'}</T></View>
         <View style={{ flexDirection: 'row' }}>
           {Array.from({ length: period.days }, (_, i) => {
             const d = addDays(period.start, i);
@@ -44,13 +45,13 @@ function Bills({ data, now, period }: { data: Data; now: Date; period: Period })
             return (
               <View key={i} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
                 <View style={{ width: '80%', height: 76, borderRadius: 10, backgroundColor: c.line }}>{b && <Mark i={i} icon={b.bill.icon} paid={b.paid} />}</View>
-                <View style={[s.center, { width: 22, height: 22, borderRadius: 11, backgroundColor: today ? c.tile : 'transparent' }]}>{(period.days <= 16 || today || i % 5 === 0) && <T t="tab" color={today ? '#FFFFFF' : c.slateDeep} allowFontScaling={false} numberOfLines={1} style={{ width: 24, textAlign: 'center' }}>{d.getDate()}</T>}</View>
+                <View style={[s.center, { width: 22, height: 22, borderRadius: 11, backgroundColor: today ? c.tile : 'transparent' }]}>{(period.days <= 16 || today || (i % 5 === 0 && Math.abs(daysBetween(d, now)) > 1)) && <T t="tab" color={today ? '#FFFFFF' : c.slateDeep} allowFontScaling={false} numberOfLines={1} style={{ width: 24, textAlign: 'center' }}>{d.getDate()}</T>}</View>
               </View>
             );
           })}
         </View>
       </Card>
-      <Section i={2} title="Coming up"><Card pad={4} style={{ paddingHorizontal: 16 }}>{next.map((b, i) => <Animated.View key={b.bill.id} layout={layout}><BillRow bill={b.bill} date={b.date} last={i === next.length - 1} note={b.date > period.end ? 'Next cutoff' : undefined} /></Animated.View>)}</Card></Section>
+      <Section i={2} title="Coming up"><Card pad={4} style={{ paddingHorizontal: 16 }}>{next.map((b, i) => <Animated.View key={b.bill.id} layout={layout}><BillRow bill={b.bill} date={b.date} last={i === next.length - 1} note={hasJob && b.date > period.end ? 'Next cutoff' : undefined} /></Animated.View>)}</Card></Section>
     </>
   );
 }
@@ -72,7 +73,7 @@ function Subscriptions({ data, now, period }: { data: Data; now: Date; period: P
       <Card i={1} style={{ gap: 2 }}>
         <T t="subStrong" c="slateDeep">{list.length === 1 ? '1 subscription costs' : `${list.length} subscriptions cost`}</T>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><Rolling t="large" value={peso(Math.round(month))} /><T c="slateDeep" style={{ paddingBottom: 5 }}>a month</T></View>
-        <T t="foot" c="slateDeep">That is {peso(Math.round(month * 12))} a year. Each one is set aside in the cutoff when it renews.</T>
+        <T t="foot" c="slateDeep">That is {peso(Math.round(month * 12))} a year.{data.settings.jobs.length > 0 && ' Each one is set aside in the cutoff when it renews.'}</T>
       </Card>
       <Section i={2} title="Next to renew"><Card pad={4} style={{ paddingHorizontal: 16 }}>{list.map((b, i) => <Animated.View key={b.bill.id} layout={layout}><BillRow bill={b.bill} date={b.date} last={i === list.length - 1} /></Animated.View>)}</Card></Section>
       <Button kind="soft" label="Add a subscription" onPress={() => router.push('/sub/choose')} />
