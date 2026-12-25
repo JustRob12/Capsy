@@ -14,11 +14,12 @@ import { peso, toNumber, typeKey } from '@/domain/money';
 import type { CategoryId, Trip } from '@/domain/types';
 import { saveFare, usualWallet } from '@/services/responses';
 import { useNow, useStore, useSummary } from '@/store';
+import { SPRING } from '@/motion';
 import { useColors } from '@/theme';
 
 function Pick({ cat, on, left, width, onPress }: { cat: Category; on: boolean; left?: number; width: number; onPress: () => void }) {
   const c = useColors();
-  const a = useAnimatedStyle(() => ({ backgroundColor: withTiming(on ? c.main : c.card, { duration: 180 }), transform: [{ scale: withSpring(on ? 1.06 : 1, { damping: 10, stiffness: 260 }) }] }));
+  const a = useAnimatedStyle(() => ({ backgroundColor: withTiming(on ? c.main : c.card, { duration: 180 }), transform: [{ scale: withSpring(on ? 1.06 : 1, SPRING) }] }));
   return (
     <Press onPress={onPress} accessibilityLabel={cat.name} accessibilityState={{ selected: on }} style={{ width, alignItems: 'center', gap: 6 }}>
       <Animated.View style={[s.center, { width: 56, height: 56, borderRadius: 19 }, a]}><Icon name={cat.icon} size={25} color={on ? '#FFFFFF' : c.main} /></Animated.View>

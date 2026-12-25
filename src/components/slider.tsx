@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { SPRING } from '@/motion';
 import { T } from './ui';
 
 export function Slider({ label, value, onChange, colors, thumb }: { label: string; value: number; onChange: (v: number) => void; colors: [string, string, ...string[]]; thumb: string }) {
@@ -13,7 +14,7 @@ export function Slider({ label, value, onChange, colors, thumb }: { label: strin
   const held = useSharedValue(1);
   useEffect(() => { at.set(value); }, [value, at]);
   const move = (x: number) => { 'worklet'; const v = Math.max(0, Math.min(1, (x - 18) / room)); at.set(v); scheduleOnRN(onChange, v); };
-  const drag = Gesture.Pan().minDistance(0).onBegin((e) => { held.set(withSpring(1.15)); move(e.x); }).onUpdate((e) => move(e.x)).onFinalize(() => { held.set(withSpring(1)); });
+  const drag = Gesture.Pan().minDistance(0).onBegin((e) => { held.set(withSpring(1.12, SPRING)); move(e.x); }).onUpdate((e) => move(e.x)).onFinalize(() => { held.set(withSpring(1, SPRING)); });
   const a = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * room }, { scale: held.value }] }));
   return (
     <View style={{ gap: 8 }}>

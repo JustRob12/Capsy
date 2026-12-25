@@ -6,7 +6,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/theme';
 import { Icon, type IconName } from './icon';
-import { bump, Press, s, SPRING, T, tap } from './ui';
+import { SOFT, SPRING } from '@/motion';
+import { bump, Press, s, T, tap } from './ui';
 
 const TABS: { name: string; label: string; icon: IconName }[] = [
   { name: 'home', label: 'Home', icon: 'home' },
@@ -18,7 +19,7 @@ const TABS: { name: string; label: string; icon: IconName }[] = [
 function Tab({ tab, on, onPress }: { tab: (typeof TABS)[number]; on: boolean; onPress: () => void }) {
   const c = useColors();
   const pop = useSharedValue(on ? 1 : 0);
-  useEffect(() => { pop.set(withSpring(on ? 1 : 0, { damping: 11, stiffness: 240 })); }, [on, pop]);
+  useEffect(() => { pop.set(withSpring(on ? 1 : 0, SPRING)); }, [on, pop]);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: 1 + pop.value * 0.1 }, { translateY: -pop.value }] }));
   return (
     <Pressable onPress={onPress} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: on }} style={[s.center, { flex: 1, height: 56, gap: 2 }]}>
@@ -36,7 +37,7 @@ export function TabBar({ state, emitter, navigateToTab }: Props) {
   const each = (w - 8) / TABS.length;
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: withSpring(state.index * each, SPRING) }] }));
   const rise = useSharedValue(120);
-  useEffect(() => { rise.set(withSpring(0, { damping: 17, stiffness: 120 })); }, [rise]);
+  useEffect(() => { rise.set(withSpring(0, SOFT)); }, [rise]);
   const up = useAnimatedStyle(() => ({ transform: [{ translateY: rise.value }], opacity: withTiming(1) }));
   const shadow = c.dark ? '0 6px 20px rgba(0,0,0,0.5)' : '0 6px 20px rgba(26,28,30,0.13)';
   return (

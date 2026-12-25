@@ -4,6 +4,7 @@ import { nth, WEEKDAYS } from '@/domain/dates';
 import { showTyped, toNumber } from '@/domain/money';
 import type { Job, PayRule, PaySchedule } from '@/domain/types';
 import { useColors } from '@/theme';
+import { SPRING } from '@/motion';
 import { buzz, Card, Field, IconTile, layout, Press, Row, s, Segmented, T, Toggle } from './ui';
 
 type Rule = Pick<PayRule, 'schedule' | 'payDays'>;
@@ -22,7 +23,7 @@ export function MainBadge() {
 
 function Day({ n, on, onPress }: { n: number; on: boolean; onPress: () => void }) {
   const c = useColors();
-  const a = useAnimatedStyle(() => ({ opacity: withTiming(on ? 1 : 0, { duration: 150 }), transform: [{ scale: withSpring(on ? 1 : 0.4, { damping: 12, stiffness: 260 }) }] }));
+  const a = useAnimatedStyle(() => ({ opacity: withTiming(on ? 1 : 0, { duration: 150 }), transform: [{ scale: withSpring(on ? 1 : 0.4, SPRING) }] }));
   return (
     <Press scale={0.85} onPress={onPress} accessibilityLabel={`Day ${n}`} accessibilityState={{ selected: on }} style={[s.center, { width: `${100 / 7}%`, height: 46 }]}>
       <Animated.View style={[{ position: 'absolute', width: 42, height: 42, borderRadius: 21, backgroundColor: c.main }, a]} />

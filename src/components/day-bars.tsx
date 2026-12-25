@@ -4,7 +4,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } fro
 import { peso } from '@/domain/money';
 import { longDate } from '@/domain/dates';
 import { alpha, THEMES, useColors } from '@/theme';
-import { Press, s, SOFT, T } from './ui';
+import { Press, s, T } from './ui';
+import { SOFT } from '@/motion';
 
 type Day = { date: Date; key: string; spent: number; came?: number };
 function Fill({ share, i, height, color }: { share: number; i: number; height: number; color: string }) {

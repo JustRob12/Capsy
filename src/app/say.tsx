@@ -15,6 +15,7 @@ import { matchWallet, parseSpoken, type Spoken } from '@/domain/parse';
 import { withoutLocking } from '@/services/lock';
 import { usualWallet } from '@/services/responses';
 import { useStore, useStreak } from '@/store';
+import { SPRING } from '@/motion';
 import { alpha, TYPE, useColors } from '@/theme';
 
 const WAVE = [0.12, 0.24, 0.42, 0.3, 0.6, 0.9, 0.54, 0.72, 0.4, 1, 0.66, 0.45, 0.84, 0.36, 0.6, 0.26, 0.42, 0.2, 0.1];
@@ -51,7 +52,7 @@ export default function Say() {
   useSpeechRecognitionEvent('result', (e) => { const said = e.results[0]?.transcript; if (said) setText(said); });
   useSpeechRecognitionEvent('volumechange', (e) => { volume.set(withTiming(Math.max(0.1, Math.min(1, (e.value + 2) / 12)), { duration: 90 })); });
   useSpeechRecognitionEvent('error', (e) => { setOn(false); if (e.error !== 'aborted') setProblem(e.error === 'no-speech' ? 'Nothing was heard. Tap the microphone and try again.' : e.error === 'language-not-supported' ? 'This phone needs the English voice pack. Add it in the voice input settings.' : 'The microphone stopped. Try again, or type it below.'); });
-  useEffect(() => { ring.set(on ? withRepeat(withSequence(withTiming(1.22, { duration: 650 }), withTiming(1, { duration: 650 })), -1) : withSpring(1)); }, [on, ring]);
+  useEffect(() => { ring.set(on ? withRepeat(withSequence(withTiming(1.22, { duration: 650 }), withTiming(1, { duration: 650 })), -1) : withSpring(1, SPRING)); }, [on, ring]);
   const halo = useAnimatedStyle(() => ({ transform: [{ scale: ring.value }] }));
 
   const toggle = async () => {

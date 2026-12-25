@@ -4,13 +4,14 @@ import { Icon } from '@/components/icon';
 import { Card, Press, s, Screen, T } from '@/components/ui';
 import type { Look, ThemeName } from '@/domain/types';
 import { useStore } from '@/store';
+import { SPRING } from '@/motion';
 import { THEMES, useColors } from '@/theme';
 
 const corners = (side?: 'left' | 'right') => ({ borderTopLeftRadius: side === 'right' ? 0 : 7, borderBottomLeftRadius: side === 'right' ? 0 : 7, borderTopRightRadius: side === 'left' ? 0 : 7, borderBottomRightRadius: side === 'left' ? 0 : 7 });
 function Preview({ look, on, onPress }: { look: Look; on: boolean; onPress: () => void }) {
   const c = useColors();
-  const ring = useAnimatedStyle(() => ({ borderColor: withTiming(on ? c.main : c.card, { duration: 200 }), transform: [{ scale: withSpring(on ? 1 : 0.95, { damping: 12, stiffness: 240 }) }] }));
-  const tick = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0, { damping: 10, stiffness: 260 }) }] }));
+  const ring = useAnimatedStyle(() => ({ borderColor: withTiming(on ? c.main : c.card, { duration: 200 }), transform: [{ scale: withSpring(on ? 1 : 0.95, SPRING) }] }));
+  const tick = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0, SPRING) }] }));
   const half = (dark: boolean, side?: 'left' | 'right') => (
     <View style={{ flex: 1, backgroundColor: dark ? '#0F1011' : '#F4F5F6', paddingVertical: 9, gap: 6, paddingLeft: side === 'right' ? 0 : 8, paddingRight: side === 'left' ? 0 : 8 }}>
       <View style={[{ flex: 1, backgroundColor: c.main }, corners(side)]} />
@@ -29,7 +30,7 @@ function Preview({ look, on, onPress }: { look: Look; on: boolean; onPress: () =
 function Swatch({ name, on, onPress }: { name: ThemeName; on: boolean; onPress: () => void }) {
   const color = THEMES[name].main;
   const c = useColors();
-  const ring = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0.7, { damping: 11, stiffness: 240 }) }], opacity: withTiming(on ? 1 : 0) }));
+  const ring = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0.7, SPRING) }], opacity: withTiming(on ? 1 : 0) }));
   return (
     <Press onPress={onPress} accessibilityLabel={name} accessibilityState={{ selected: on }} style={{ alignItems: 'center', gap: 8, flex: 1 }}>
       <View style={[s.center, { width: 54, height: 54 }]}><Animated.View style={[{ position: 'absolute', width: 54, height: 54, borderRadius: 27, borderWidth: 3, borderColor: color }, ring]} /><View style={[s.center, { width: 42, height: 42, borderRadius: 21, backgroundColor: color }]}>{on && <Icon name="check" size={18} color="#FFFFFF" />}</View></View>

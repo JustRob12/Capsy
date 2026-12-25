@@ -12,14 +12,13 @@ import { providerFor } from '@/domain/catalog';
 import { photoUri } from '@/services/photos';
 import { alpha, TYPE, useColors, type Colors, type TypeName } from '@/theme';
 import { Icon, type IconName } from './icon';
+import { calm, QUICK, SOFT, SPRING } from '@/motion';
 import { LOGOS } from './logos';
 
-export const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
-export const SOFT = { damping: 20, stiffness: 130, mass: 0.9 };
 /** Items slide in one after another. Long lists stop adding delay so nothing feels slow. */
 // The web preview takes entering items out of the page flow, so there they simply appear.
-export const enter = (i = 0) => Platform.OS === 'web' ? undefined : FadeInDown.delay(Math.min(i, 9) * 45).springify().damping(18).stiffness(160).withInitialValues({ opacity: 0, transform: [{ translateY: 18 }] });
-export const layout = Platform.OS === 'web' ? undefined : LinearTransition.springify().damping(20).stiffness(190);
+export const enter = (i = 0) => Platform.OS === 'web' ? undefined : calm(FadeInDown.delay(Math.min(i, 9) * 45)).withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] });
+export const layout = Platform.OS === 'web' ? undefined : calm(LinearTransition);
 
 const native = Platform.OS !== 'web';
 export const tap = () => native && Haptics.selectionAsync().catch(() => {});
@@ -36,7 +35,7 @@ export function T({ t = 'body', c = 'ink', color, center, style, ...p }: TextPro
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-/** Every button shrinks a little under the finger and springs back. */
+/** Every button shrinks a little under the finger and eases back. */
 export function Press({ children, style, scale = 0.96, onPress, disabled, silent, ...p }: Omit<PressableProps, 'style' | 'children'> & { children?: ReactNode; style?: StyleProp<ViewStyle>; scale?: number; silent?: boolean }) {
   const s = useSharedValue(1);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
@@ -45,7 +44,7 @@ export function Press({ children, style, scale = 0.96, onPress, disabled, silent
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      onPressIn={() => s.set(withSpring(scale, { damping: 20, stiffness: 400 }))}
+      onPressIn={() => s.set(withSpring(scale, QUICK))}
       onPressOut={() => s.set(withSpring(1, SPRING))}
       onPress={(e) => {
         if (!silent) tap();
@@ -182,7 +181,7 @@ export function Chip({ label, on, onPress, icon }: { label: string; on?: boolean
 const DIGITS = [...'0123456789'];
 function Digit({ ch, style, height }: { ch: string; style: TextStyle; height: number }) {
   const y = useSharedValue(-Number(ch) * height);
-  useEffect(() => { y.set(withSpring(-Number(ch) * height, { damping: 22, stiffness: 120, mass: 0.9 })); }, [ch, height, y]);
+  useEffect(() => { y.set(withSpring(-Number(ch) * height, SOFT)); }, [ch, height, y]);
   const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <View style={{ height, overflow: 'hidden' }}>

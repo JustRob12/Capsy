@@ -18,6 +18,7 @@ import { withoutLocking } from '@/services/lock';
 import { readReceipt } from '@/services/ocr';
 import { usualWallet } from '@/services/responses';
 import { useNow, useStore } from '@/store';
+import { calm, SPRING } from '@/motion';
 import { alpha, useColors } from '@/theme';
 
 const CORNERS = [{ left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 22 }, { right: 0, top: 0, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 22 }, { left: 0, bottom: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderBottomLeftRadius: 22 }, { right: 0, bottom: 0, borderRightWidth: 4, borderBottomWidth: 4, borderBottomRightRadius: 22 }];
@@ -42,7 +43,7 @@ export default function Scan() {
   const zoom = useSharedValue(1);
   const line = useSharedValue(0);
   useEffect(() => {
-    zoom.set(withSpring(busy ? 0.96 : 1, { damping: 10, stiffness: 120 }));
+    zoom.set(withSpring(busy ? 0.96 : 1, SPRING));
     line.set(busy ? withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), -1, true) : 0);
   }, [busy, zoom, line]);
   const box = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }));
@@ -103,7 +104,7 @@ export default function Scan() {
         <Round icon="torch" label="Light" color={torch ? '#232526' : '#FFFFFF'} bg={torch ? '#FFFFFF' : alpha('#5F6162', 0.8)} onPress={() => setTorch(!torch)} />
       </View>
       <Animated.View onLayout={(e) => setFrame(e.nativeEvent.layout.height)} style={[{ flex: 1, marginHorizontal: 40, marginVertical: 16 }, box]}>
-        {CORNERS.map((x, i) => <Animated.View key={i} entering={ZoomIn.delay(i * 60).springify()} style={[{ position: 'absolute', width: 44, height: 44, borderColor: '#FFFFFF' }, x]} />)}
+        {CORNERS.map((x, i) => <Animated.View key={i} entering={calm(ZoomIn.delay(i * 60))} style={[{ position: 'absolute', width: 44, height: 44, borderColor: '#FFFFFF' }, x]} />)}
         {busy && <Animated.View entering={FadeIn} exiting={FadeOut} style={[{ position: 'absolute', left: 8, right: 8, top: 0, height: 4, borderRadius: 2, backgroundColor: c.soft, boxShadow: `0 0 18px 4px ${alpha(c.main, 0.8)}` }, beam]} />}
         {denied && (
           <View style={[s.center, { flex: 1, gap: 14, padding: 20 }]}>

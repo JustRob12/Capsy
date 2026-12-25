@@ -4,7 +4,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } fro
 import { addDays, dayKey, longDate, WEEKDAYS } from '@/domain/dates';
 import { useColors } from '@/theme';
 import { Icon } from './icon';
-import { s, SOFT, T } from './ui';
+import { s, T } from './ui';
+import { SOFT } from '@/motion';
 
 function One({ date, on, today, i }: { date: Date; on: boolean; today: boolean; i: number }) {
   const c = useColors();

@@ -9,6 +9,7 @@ import { Button, cheer, enter, Row, s, Screen, T } from '@/components/ui';
 import { withoutLocking } from '@/services/lock';
 import { startTrips } from '@/services/trips';
 import { useStreak } from '@/store';
+import { calm } from '@/motion';
 import { useColors } from '@/theme';
 
 export default function TripsIntro() {
@@ -31,7 +32,7 @@ export default function TripsIntro() {
     <Screen title="Trip fares" left="close" footer={<><T t="foot" c="slateDeep" center style={{ paddingBottom: 6 }}>{Platform.OS === 'ios' ? 'iPhone will ask for your location next. Trip fares needs the Always setting.' : 'Capsy collects your location in the background, even when closed, to notice when you arrive. Android will ask next. Choose “Allow all the time”.'}</T><Button label="Turn on trip fares" disabled={busy} onPress={start} /><Button label="Not now" kind="quiet" onPress={() => router.back()} /></>}>
       <View>
         <TripMap />
-        <Animated.View entering={SlideInDown.delay(1500).springify().damping(15)} style={[s.row, { marginTop: -38, marginHorizontal: 18, padding: 14, borderRadius: 24, backgroundColor: c.card, boxShadow: '0 8px 24px rgba(26,28,30,0.14)' }]}>
+        <Animated.View entering={calm(SlideInDown.delay(1500))} style={[s.row, { marginTop: -38, marginHorizontal: 18, padding: 14, borderRadius: 24, backgroundColor: c.card, boxShadow: '0 8px 24px rgba(26,28,30,0.14)' }]}>
           <View style={[s.center, { width: 44, height: 44, borderRadius: 13, backgroundColor: c.main }]}><Kin size={42} onColor still count={streak.count} level={streak.level} /></View>
           <View style={{ flex: 1 }}><View style={s.between}><T t="subStrong">How much was the fare?</T><T t="foot" c="slateDeep">now</T></View><T t="sub">You went from Makati to Quezon City.</T></View>
         </Animated.View>

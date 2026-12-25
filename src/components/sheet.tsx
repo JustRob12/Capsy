@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { create } from 'zustand';
 import { useColors } from '@/theme';
-import { SOFT, T } from './ui';
+import { calm, SOFT } from '@/motion';
+import { T } from './ui';
 
 type Props = { open: boolean; onClose: () => void; title?: string; sub?: string; children: ReactNode };
 const useSheets = create<Record<string, ReactNode>>()(() => ({}));
@@ -47,7 +48,7 @@ function Body({ open, onClose, title, sub, children }: Props) {
         <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
       </Animated.View>
       <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Animated.View entering={SlideInDown.springify().damping(22).stiffness(190)} exiting={SlideOutDown.duration(220)}>
+        <Animated.View entering={calm(SlideInDown)} exiting={SlideOutDown.duration(220)}>
           <Animated.View style={[{ backgroundColor: c.card, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 20, paddingTop: 0, paddingBottom: inset.bottom + 60, marginBottom: -40, gap: 18 }, a]}>
             <GestureDetector gesture={drag}>
               <View style={{ paddingTop: 10, gap: 18 }}>

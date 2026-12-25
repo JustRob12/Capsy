@@ -11,6 +11,7 @@ import { longDate } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import { withoutLocking } from '@/services/lock';
 import { useData, useNow, useStore, useStreak, useSummary } from '@/store';
+import { calm } from '@/motion';
 import { alpha, useColors } from '@/theme';
 
 export default function Recap() {
@@ -44,7 +45,7 @@ export default function Recap() {
       <View style={s.between}><Round icon="close" label="Close" color="#FFFFFF" bg={alpha('#FFFFFF', 0.24)} onPress={close} /><Round icon="share" label="Share" color="#FFFFFF" bg={alpha('#FFFFFF', 0.24)} onPress={share} /></View>
       <View style={{ paddingTop: 26, gap: 8 }}>
         <Animated.View entering={enter(1)}><T t="title" color="#FFFFFF">{left >= 0 ? 'You made it to payday with' : 'You went over your plan by'}</T></Animated.View>
-        <View style={s.between}><Animated.View entering={enter(2)}><Rolling value={peso(Math.abs(left))} color="#FFFFFF" fit={width - 160} /></Animated.View><Animated.View entering={ZoomIn.delay(350).springify().damping(10)} style={{ marginRight: -14, marginVertical: -18 }}><Kin size={128} onColor pose={left >= 0 ? 'happy' : 'low'} level={streak.level} count={streak.count} /></Animated.View></View>
+        <View style={s.between}><Animated.View entering={enter(2)}><Rolling value={peso(Math.abs(left))} color="#FFFFFF" fit={width - 160} /></Animated.View><Animated.View entering={calm(ZoomIn.delay(350))} style={{ marginRight: -14, marginVertical: -18 }}><Kin size={128} onColor pose={left >= 0 ? 'happy' : 'low'} level={streak.level} count={streak.count} /></Animated.View></View>
         <Animated.View entering={enter(3)}><T color="#FFFFFF">You spent {peso(sum.spent)} over {p.days} days. Your quietest day was {longDate(quiet.date)}.</T></Animated.View>
       </View>
       <Animated.View entering={enter(4)} style={{ flex: 1, justifyContent: 'center' }}><DayBars white days={sum.byDay} height={Math.min(200, height * 0.24)} /></Animated.View>

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, Ellipse, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { TYPE } from '@/theme';
+import { HOP } from '@/motion';
 import { bump } from './ui';
 
 export type Play = 'lounge' | 'juggle' | 'sit' | 'peek' | 'dance' | 'nap';
@@ -27,7 +28,7 @@ const valueAt = (keys: Key[], t: number) => {
       const [a, from] = keys[i - 1];
       const [b, to, even] = keys[i];
       const u = (t - a) / (b - a || 1);
-      return from + (to - from) * (even ? u : u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+      return from + (to - from) * (even ? u : (1 - Math.cos(Math.PI * u)) / 2);
     }
   return keys[keys.length - 1][1];
 };
@@ -116,7 +117,7 @@ const SCENES: Record<Play, (k: Look) => Scene> = {
     };
     return { time, scale: 0.31, x: 262, y: 138.5, front: [
       shadow(200, 370, 90), ...legs(),
-      part([200, 340], null, { y: sway(0, -5, time, 1.2), r: sway(-2, 2, time, 2.4) }, [arm(1, 0), arm(-1, 0.5), ...upright(time, { mouth: 'open', eyes: { x: sway(-6, 6, time, 1.6), y: [[0, -5]] } }, k)]),
+      part([200, 340], null, { y: sway(0, -3, time, 2.4), r: sway(-2, 2, time, 2.4) }, [arm(1, 0), arm(-1, 0.5), ...upright(time, { mouth: 'open', eyes: { x: sway(-6, 6, time, 1.6), y: [[0, -5]] } }, k)]),
       coin(0), coin(0.8), coin(1.6),
     ] };
   },
@@ -136,21 +137,21 @@ const SCENES: Record<Play, (k: Look) => Scene> = {
     const time = 5;
     const x: Key[] = [[0, 0], [1.85, 0], [2.05, -120], [4.42, -120], [4.58, 0], [time, 0]];
     return { time, scale: 0.4, x: 248, y: 168,
-      back: [part([200, 191], null, { x, y: [[0, 0], [1.5, 0], [1.8, 170], [2.1, 170], [2.5, -14], [2.7, 0], [4.1, 0], [4.4, 170], [4.6, 170], [4.85, -14], [time, 0]] }, upright(time, { mouth: 'smile', eyes: { x: [[0, 0], [0.3, 0], [0.5, -8], [1, -8], [1.2, 6], [2.7, 6], [3, -8], [3.6, -8], [3.8, 0], [time, 0]] } }, k))],
+      back: [part([200, 191], null, { x, y: [[0, 0], [1.5, 0], [1.8, 170], [2.1, 170], [2.7, 0], [4.1, 0], [4.4, 170], [4.6, 170], [time, 0]] }, upright(time, { mouth: 'smile', eyes: { x: [[0, 0], [0.3, 0], [0.5, -8], [1, -8], [1.2, 6], [2.7, 6], [3, -8], [3.6, -8], [3.8, 0], [time, 0]] } }, k))],
       front: [part([200, 204], <>{oval(126, 204, 19, 14, GRIP)}{oval(274, 204, 19, 14, GRIP)}{line('M120 206 V212 M130 206 V212 M268 206 V212 M278 206 V212', '#EA7A2E', 3)}</>, { x, o: [[0, 1], [1.62, 1], [1.75, 0], [2.12, 0], [2.22, 1], [4.22, 1], [4.34, 0], [4.62, 0], [4.7, 1], [time, 1]] })],
     };
   },
   dance: (k) => {
     const time = 4;
-    const arm = (s: number, shift: number) => { const X = side(s); return part([X(116), 216], <>{line(`M${X(116)} 216 C${X(88)} 202 ${X(74)} 176 ${X(70)} 148`, LIMB, 18)}{oval(X(70), 142, 15, 15, HAND)}</>, { r: sway(s * -26, s * 14, time, 1, shift) }); };
+    const arm = (s: number, shift: number) => { const X = side(s); return part([X(116), 216], <>{line(`M${X(116)} 216 C${X(88)} 202 ${X(74)} 176 ${X(70)} 148`, LIMB, 18)}{oval(X(70), 142, 15, 15, HAND)}</>, { r: sway(s * -26, s * 14, time, 2, shift) }); };
     const note = (x: number, delay: number) => {
       const y: Key[] = [], o: Key[] = [];
       for (const b of [delay - 2, delay, delay + 2]) if (b < time) { y.push([b, 30], [b + 1.99, -46, true]); o.push([b, 0], [b + 0.4, 1], [b + 1.4, 1], [b + 1.99, 0]); }
       return part([x, 110], <>{oval(x - 6, 126, 11, 9, '#fff')}{line(`M${x + 3} 126 V88 C${x + 6} 98 ${x + 20} 98 ${x + 18} 112`, '#fff', 6)}</>, { y: cut(y, time), o: cut(o, time), r: sway(-10, 10, time, 1) });
     };
     return { time, scale: 0.355, x: 251, y: 121.5, front: [
-      shadow(200, 370, 92), ...legs({ y: sway(0, -12, time, 1) }, { y: sway(0, -12, time, 1, 0.5) }),
-      part([200, 350], null, { r: sway(-8, 8, time, 1), y: sway(0, -8, time, 0.5) }, [
+      shadow(200, 370, 92), ...legs({ y: sway(0, -8, time, 2) }, { y: sway(0, -8, time, 2, 0.5) }),
+      part([200, 350], null, { r: sway(-6, 6, time, 2), y: sway(0, -4, time, 1) }, [
         arm(1, 0), arm(-1, 0.5), ...upright(time, { mouth: 'open' }, k),
         part([200, 120], <>{line('M112 150 C104 6 296 6 288 150', INK, 13)}<Rect x={92} y={130} width={34} height={58} rx={17} fill={INK} /><Rect x={274} y={130} width={34} height={58} rx={17} fill={INK} /></>),
       ]),
@@ -230,7 +231,7 @@ export function useKinPlay({ play, level, count, still, onTap }: { play: Play; l
   const hop = useAnimatedStyle(() => ({ transform: [{ translateY: -jump.value * 6 }] }));
   const tap = () => {
     bump();
-    jump.set(withSequence(withSpring(1, { damping: 9, stiffness: 260 }), withSpring(0, { damping: 9, stiffness: 200 })));
+    jump.set(withSequence(withTiming(1, HOP.up), withTiming(0, HOP.down)));
     onTap();
   };
   const draw = (parts?: Part[]) => <Animated.View key={play} style={[layer, hop]}>{parts?.map((p, i) => <Piece key={`${play}${i}`} p={p} clock={clock} scene={scene} />)}</Animated.View>;

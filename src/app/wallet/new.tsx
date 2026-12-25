@@ -16,12 +16,13 @@ import { showTyped, toNumber } from '@/domain/money';
 import type { WalletType } from '@/domain/types';
 import { pickPhoto, removePhoto } from '@/services/photos';
 import { useStore } from '@/store';
+import { SPRING } from '@/motion';
 import { hsl, onColor, useColors, WALLET_COLORS } from '@/theme';
 
 function Swatch({ color, on, name, onPress }: { color: string; on: boolean; name: string; onPress: () => void }) {
   const c = useColors();
-  const ring = useAnimatedStyle(() => ({ opacity: withSpring(on ? 1 : 0), transform: [{ scale: withSpring(on ? 1 : 0.9, { damping: 12, stiffness: 260 }) }] }));
-  const tick = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0, { damping: 10, stiffness: 260 }) }] }));
+  const ring = useAnimatedStyle(() => ({ opacity: withSpring(on ? 1 : 0, SPRING), transform: [{ scale: withSpring(on ? 1 : 0.9, SPRING) }] }));
+  const tick = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0, SPRING) }] }));
   return (
     <Press onPress={onPress} accessibilityLabel={name} accessibilityState={{ selected: on }} style={{ width: '22%', flexGrow: 1, height: 54, padding: 5 }}>
       <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 18, borderWidth: 2, borderColor: c.main }, ring]} />

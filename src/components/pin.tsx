@@ -3,10 +3,11 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { alpha } from '@/theme';
 import { Icon, type IconName } from './icon';
+import { SPRING } from '@/motion';
 import { Press, s, T } from './ui';
 
 function Dot({ on }: { on: boolean }) {
-  const a = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0, { damping: 11, stiffness: 300 }) }] }));
+  const a = useAnimatedStyle(() => ({ transform: [{ scale: withSpring(on ? 1 : 0, SPRING) }] }));
   return <View style={[s.center, { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: '#FFFFFF' }]}><Animated.View style={[{ width: 16, height: 16, borderRadius: 8, backgroundColor: '#FFFFFF' }, a]} /></View>;
 }
 /** The four dots shake when the code is wrong. */

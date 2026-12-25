@@ -14,6 +14,7 @@ import { peso, showTyped, toNumber } from '@/domain/money';
 import { ALL_WALLETS } from '@/domain/types';
 import { photoUri, pickPhoto, removePhoto } from '@/services/photos';
 import { useStore } from '@/store';
+import { calm } from '@/motion';
 import { alpha, TYPE, useColors } from '@/theme';
 
 export default function GoalForm() {
@@ -63,7 +64,7 @@ export default function GoalForm() {
     <Screen title={old ? 'Edit goal' : 'New goal'} left="close" onLeft={close} footer={<><Button label={old ? 'Save goal' : 'Create goal'} disabled={!name.trim() || !goal} onPress={save} />{old && <Button label="Delete goal" kind="quiet" onPress={remove} />}</>}>
       <Card i={0} style={{ gap: 14 }}>
         {photo && (
-          <Animated.View entering={ZoomIn.springify().damping(17)} exiting={FadeOut.duration(150)} style={{ height: 120, borderRadius: 18, overflow: 'hidden' }}>
+          <Animated.View entering={calm(ZoomIn)} exiting={FadeOut.duration(150)} style={{ height: 120, borderRadius: 18, overflow: 'hidden' }}>
             <Image source={{ uri: photoUri(photo) }} style={{ flex: 1 }} contentFit="cover" transition={250} />
             <View style={[s.between, { position: 'absolute', left: 10, right: 10, bottom: 10 }]}><Press onPress={add} style={[s.row, { gap: 8, height: 40, borderRadius: 20, paddingHorizontal: 14, backgroundColor: '#FFFFFF' }]}><Icon name="photo" size={16} color={c.main} /><T t="subStrong" color="#232526">Change</T></Press><Round size={40} icon="close" label="Remove photo" bg="#FFFFFF" color="#232526" onPress={drop} /></View>
           </Animated.View>

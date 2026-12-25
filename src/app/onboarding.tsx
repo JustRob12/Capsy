@@ -11,13 +11,14 @@ import { NameCapsule } from '@/components/name-capsule';
 import { buzz, confirm, toast } from '@/components/overlays';
 import { MainBadge, PaydayPicker, scheduleText } from '@/components/payday-picker';
 import { WheelSheet } from '@/components/pickers';
-import { Button, Card, cheer, enter, layout, Press, ProviderTile, Rolling, Round, Row, s, SOFT, T } from '@/components/ui';
+import { Button, Card, cheer, enter, layout, Press, ProviderTile, Rolling, Round, Row, s, T } from '@/components/ui';
 import { jobKey, mainJob, partOfPay, periodFor } from '@/domain/budget';
 import { fromKey, fullDate } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import type { Job, PaySchedule } from '@/domain/types';
 import { pickBackup } from '@/services/backup';
 import { newId, useStore, useStreak, useSummary } from '@/store';
+import { calm, SOFT } from '@/motion';
 import { alpha, TYPE, useColors } from '@/theme';
 
 const STEPS = ['intro', 'name', 'hello', 'capsule', 'work', 'payday', 'jobs', 'wallets', 'done'] as const;
@@ -108,7 +109,7 @@ export default function Onboarding() {
       <View style={{ flex: 1, justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {([['food', 0.4], ['home', 0.61], ['bus', 0.29], ['target', 0.79], ['gift', 0.5]] as const).map(([icon, fill], i) => <Column key={icon} i={i} icon={icon} fill={fill} height={tall} />)}
-          <Animated.View entering={ZoomIn.delay(900).springify().damping(11)} style={{ position: 'absolute', left: 0, right: 0, bottom: tall * 0.27, alignItems: 'center' }}><Kin size={tall * 0.33} onColor count={7} level={0.45} /></Animated.View>
+          <Animated.View entering={calm(ZoomIn.delay(900))} style={{ position: 'absolute', left: 0, right: 0, bottom: tall * 0.27, alignItems: 'center' }}><Kin size={tall * 0.33} onColor count={7} level={0.45} /></Animated.View>
         </View>
         <View style={{ gap: 10, paddingVertical: 18 }}>
           <Animated.View entering={enter(5)}><T t="large" color="#FFFFFF">Make it to payday with money left</T></Animated.View>
@@ -178,7 +179,7 @@ export default function Onboarding() {
             const on = has(t.key);
             return (
               <Press key={t.key} onPress={() => open(t.go)} style={{ width: '48%', flexGrow: 1, height: 108, borderRadius: 24, padding: 16, justifyContent: 'space-between', borderWidth: 2, borderColor: on ? c.main : c.card, backgroundColor: on ? c.tint : c.card }}>
-                <View style={s.between}><Icon name={t.icon} size={26} color={c.main} />{on ? <Animated.View entering={ZoomIn.springify().damping(11)}><Icon name="checkCircle" size={22} color={c.main} /></Animated.View> : <Icon name="plus" size={20} color={c.slateDeep} />}</View>
+                <View style={s.between}><Icon name={t.icon} size={26} color={c.main} />{on ? <Animated.View entering={calm(ZoomIn)}><Icon name="checkCircle" size={22} color={c.main} /></Animated.View> : <Icon name="plus" size={20} color={c.slateDeep} />}</View>
                 <T t="headline">{t.label}</T>
               </Press>
             );
@@ -212,7 +213,7 @@ export default function Onboarding() {
       <View style={{ paddingTop: inset.top + 4, height: inset.top + (colored ? 14 : 56), paddingHorizontal: 16 }}>
         {!colored && <Animated.View entering={FadeIn} style={[s.between]}><Round icon="left" label="Back" onPress={() => go(at - 1)} /><T t="headline">{count ? `Step ${count} of 3` : ''}</T><View style={{ width: 44 }} /></Animated.View>}
       </View>
-      <Animated.View key={step} style={{ flex: 1 }} entering={at === 0 && forward ? undefined : (forward ? SlideInRight : SlideInLeft).springify().damping(24).stiffness(190)} exiting={(forward ? SlideOutLeft : SlideOutRight).duration(260)}>
+      <Animated.View key={step} style={{ flex: 1 }} entering={at === 0 && forward ? undefined : calm(forward ? SlideInRight : SlideInLeft)} exiting={(forward ? SlideOutLeft : SlideOutRight).duration(260)}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 16, paddingTop: 14, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{body}</ScrollView>
       </Animated.View>
       <View style={{ paddingHorizontal: 16, paddingBottom: inset.bottom + 14, paddingTop: 8, gap: 4 }}>

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { TYPE } from '@/theme';
+import { HOP, SLOW } from '@/motion';
 import { bump } from './ui';
 
 export type Pose = 'wave' | 'happy' | 'low' | 'listen' | 'hide' | 'sleep';
@@ -43,9 +44,9 @@ export function Kin({ size = 160, pose = 'wave', level = 0, count = 0, onColor =
     if (pose === 'wave' || pose === 'happy') arm.set(withDelay(500, withRepeat(withSequence(withRepeat(withTiming(1, { duration: 240, easing: ease }), 6, true), withDelay(2600, withTiming(0, { duration: 10 }))), -1)));
     return () => [bob, slosh, blink, arm].forEach((v) => { cancelAnimation(v); v.set(v === blink ? 1 : 0); });
   }, [pose, reduce, bob, slosh, blink, arm]);
-  useEffect(() => { fill.set(withDelay(250, withSpring(level > 0 ? Math.max(0.1, Math.min(1, level)) : EMPTY, { damping: 11, stiffness: 45, mass: 1.1 }))); }, [level, fill]);
+  useEffect(() => { fill.set(withDelay(250, withSpring(level > 0 ? Math.max(0.1, Math.min(1, level)) : EMPTY, SLOW))); }, [level, fill]);
 
-  const whole = useAnimatedStyle(() => ({ transform: [{ translateY: (-bob.value * 7 - jump.value * 60) * k }, { scaleX: 1 - bob.value * 0.012 + jump.value * 0.02 }, { scaleY: 1 + bob.value * 0.014 }] }));
+  const whole = useAnimatedStyle(() => ({ transform: [{ translateY: (-bob.value * 5 - jump.value * 34) * k }, { scaleX: 1 - bob.value * 0.012 + jump.value * 0.02 }, { scaleY: 1 + bob.value * 0.014 }] }));
   const shade = useAnimatedStyle(() => ({ opacity: 1 - jump.value * 0.5, transform: [{ scale: 1 - bob.value * 0.05 - jump.value * 0.25 }] }));
   const wave = useAnimatedStyle(() => ({ transform: [{ rotate: `${arm.value * 16 - 4}deg` }] }));
   const lids = useAnimatedStyle(() => ({ transform: [{ scaleY: blink.value }] }));
@@ -54,7 +55,7 @@ export function Kin({ size = 160, pose = 'wave', level = 0, count = 0, onColor =
   const play = () => {
     bump();
     setJoy(true);
-    jump.set(withSequence(withSpring(1, { damping: 9, stiffness: 190 }), withSpring(0, { damping: 8, stiffness: 170 })));
+    jump.set(withSequence(withTiming(1, HOP.up), withTiming(0, HOP.down)));
     setTimeout(() => setJoy(false), 1100);
   };
   const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;

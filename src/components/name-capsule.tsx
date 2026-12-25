@@ -4,6 +4,7 @@ import { useStreak } from '@/store';
 import { TYPE, useColors } from '@/theme';
 import { Icon } from './icon';
 import { Kin } from './kin';
+import { SOFT } from '@/motion';
 import { Card, Chip, layout, Press, s, T } from './ui';
 
 const NAMES = ['Kin', 'Pip', 'Mochi', 'Bean', 'Sunny', 'Tala', 'Peso', 'Bulan', 'Coco', 'Ube'];
@@ -13,7 +14,7 @@ export function NameCapsule({ value, onChange }: { value: string; onChange: (v: 
   const spin = useSharedValue(0);
   const a = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 360}deg` }] }));
   const shuffle = () => {
-    spin.set(withSequence(withSpring(1, { damping: 14, stiffness: 120 }), withTiming(0, { duration: 0 })));
+    spin.set(withSequence(withSpring(1, SOFT), withTiming(0, { duration: 0 })));
     const other = NAMES.filter((n) => n !== value);
     onChange(other[Math.floor(Math.random() * other.length)]);
   };
