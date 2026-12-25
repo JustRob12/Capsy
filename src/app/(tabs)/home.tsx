@@ -212,13 +212,13 @@ export default function Home() {
       </ScrollView>
       <Fade color={c.home} height={TAB_SPACE + inset.bottom + 10} />
 
-      <Sheet open={!!day} onClose={() => setOpen(undefined)} title={day && longDate(day.date)} sub={day && (day.spent === 0 ? (day.date > now ? 'This day is still ahead' : 'Nothing spent') : `${money(day.spent)} spent, ${money(Math.abs(day.spent - pace))} ${day.spent > pace ? 'over' : 'under'} the daily pace`)}>
+      <Sheet open={!!day} onClose={() => setOpen(undefined)} title={day && longDate(day.date)} sub={day && (day.came ? `${money(day.came)} came in, ${day.spent ? money(day.spent) : 'nothing'} spent` : day.spent === 0 ? (day.date > now ? 'This day is still ahead' : 'Nothing spent') : `${money(day.spent)} spent, ${money(Math.abs(day.spent - pace))} ${day.spent > pace ? 'over' : 'under'} the daily pace`)}>
         {day && (
           <>
             <DayBars days={sum.byDay} strong={open} active={open} height={72} onDay={setOpen} money={money} />
-            {day.entries.length > 0 && (
+            {day.entries.length + day.income.length > 0 && (
               <ScrollView style={{ maxHeight: 230 }} showsVerticalScrollIndicator={false}>
-                {day.entries.map((e, i) => <EntryRow key={e.id} entry={e} note={clock(new Date(e.date))} plain last={i === day.entries.length - 1} money={money} />)}
+                {[...day.income, ...day.entries].map((e, i, all) => <EntryRow key={e.id} entry={e} note={clock(new Date(e.date))} plain={!day.came} last={i === all.length - 1} money={money} />)}
               </ScrollView>
             )}
             {day.key <= today && <Button kind="soft" label="Add to this day" onPress={() => { setOpen(undefined); router.push({ pathname: '/add', params: { day: day.key } }); }} />}

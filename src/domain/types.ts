@@ -2,6 +2,8 @@ export type WalletType = 'Bank' | 'E-bank' | 'Personal';
 /** A built-in category, a ready-made budget, or a preset the person made. */
 export type CategoryId = 'food' | 'transport' | 'groceries' | 'fun' | 'bills' | 'health' | 'shopping' | 'other' | 'salary' | 'income' | 'savings' | (string & {});
 
+/** Only the text inside the code is kept. The app draws the code again from it. */
+export type WalletQr = { data: string; name?: string; added: string };
 export type Wallet = {
   id: string;
   provider: string;
@@ -13,6 +15,9 @@ export type Wallet = {
   opening: number;
   credit?: boolean;
   dueDay?: number;
+  qr?: WalletQr;
+  /** File name of a picture the person chose as the logo. */
+  logo?: string;
   createdAt: string;
 };
 

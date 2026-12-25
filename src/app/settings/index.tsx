@@ -102,7 +102,7 @@ export default function Settings() {
         <Item icon="sparkles" bg={c.slate} title="Try sample data" onPress={sample} />
         <Item icon="trash" bg={c.overFill} title="Erase everything" onPress={erase} last />
       </Card>
-      <T t="foot" c="slateDeep" center>Capsy {Constants.expoConfig?.version}. A backup file is not encrypted, so keep it somewhere private. Goal photos are not in it.</T>
+      <T t="foot" c="slateDeep" center>Capsy {Constants.expoConfig?.version}. A backup file is not encrypted, so keep it somewhere private. Goal photos and logo pictures are not in it.</T>
     </Screen>
   );
 }

@@ -6,9 +6,9 @@ import { withoutLocking } from './lock';
 
 export const photoUri = (name: string) => (Platform.OS === 'web' ? name : new File(Paths.document, 'goals', name).uri);
 /** Only the file name is kept, because iPhone moves the app's folder after an update. */
-export const pickPhoto = () =>
+export const pickPhoto = (aspect: [number, number] = [4, 3]) =>
   withoutLocking(async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.7 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect, quality: 0.7 });
     if (r.canceled) return null;
     if (Platform.OS === 'web') return r.assets[0].uri;
     const dir = new Directory(Paths.document, 'goals');

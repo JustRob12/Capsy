@@ -36,7 +36,7 @@ Keep the signing key that EAS makes. An update only installs over an app signed 
 | --- | --- |
 | `src/app` | Screens. The file name is the route |
 | `src/components` | Shared pieces, such as Kin, the wallet card and the sheets |
-| `src/domain` | Paydays, budgets, receipt and speech reading. Plain functions with tests |
+| `src/domain` | Paydays, budgets, receipt, QR code and speech reading. Plain functions with tests |
 | `src/services` | Reminders, trip fares, passcode, backup, receipt scanner |
 | `src/store` | Saved data |
 | `src/theme` | Colors and fonts |
@@ -50,6 +50,6 @@ npm run typecheck
 
 ## Good to know
 
-- Bank and e-wallet marks are letters, not official logos.
+- Bank and e-wallet logos belong to their owners. Ask each one for permission before the app goes on a store.
 - Trip fares reads location in the background. Google Play and the App Store both ask for a reason for that during review.
 - Settings has sample data for trying the app.

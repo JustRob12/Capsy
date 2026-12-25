@@ -21,7 +21,7 @@ function Side({ wallet, label, after, onPress }: { wallet: Wallet; label: string
     <Animated.View key={wallet.id} layout={layout}>
       <Press scale={0.98} onPress={onPress} accessibilityLabel={`${label} ${wallet.name}`} style={{ height: 86, borderRadius: 24, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Glow color={wallet.color} />
-        <ProviderTile provider={wallet.provider} light />
+        <ProviderTile provider={wallet.provider} logo={wallet.logo} light />
         <View style={{ flex: 1 }}><T t="foot" color={fg}>{label}</T><T t="headline" color={fg} numberOfLines={1}>{wallet.name}</T></View>
         <View style={{ alignItems: 'flex-end' }}><T t="foot" color={fg}>After</T><Rolling t="amount" value={peso(after)} color={fg} /></View>
       </Press>

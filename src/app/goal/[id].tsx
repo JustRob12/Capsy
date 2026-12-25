@@ -60,7 +60,7 @@ export default function GoalDetail() {
             <View style={[s.between, { paddingHorizontal: 16, paddingTop: 14 }]}><T t="headline">{all ? 'All wallets' : 'Wallet'}</T><Press hitSlop={12} onPress={() => setSheet('wallet')}><T t="subStrong" c="deep">Change</T></Press></View>
             <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
               {all ? wallets.map((w, i) => <Row key={w.id} title={w.name} right={peso(balance(w, entries))} last={i === wallets.length - 1} />)
-                : wallet && <Row tile={<ProviderTile provider={wallet.provider} />} title={wallet.name} sub={wallet.provider === 'Cash' ? 'On hand' : `${wallet.provider}${wallet.last4 ? ` •••• ${wallet.last4}` : ''}`} right={peso(balance(wallet, entries))} last onPress={() => router.push(`/wallet/${wallet.id}`)} />}
+                : wallet && <Row tile={<ProviderTile provider={wallet.provider} logo={wallet.logo} />} title={wallet.name} sub={wallet.provider === 'Cash' ? 'On hand' : `${wallet.provider}${wallet.last4 ? ` •••• ${wallet.last4}` : ''}`} right={peso(balance(wallet, entries))} last onPress={() => router.push(`/wallet/${wallet.id}`)} />}
             </View>
           </Card>
           {latest.length > 0 && (

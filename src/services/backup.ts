@@ -30,6 +30,24 @@ const send = (name: string, text: string, mimeType: string) =>
     }
   });
 
+/** Opens the share sheet with a PNG, where it can also be saved. */
+export const shareImage = (name: string, base64: string) =>
+  withoutLocking(async () => {
+    const png = base64.replace(/^data:image\/png;base64,/, '').replace(/\s/g, '');
+    if (Platform.OS === 'web') {
+      const a = document.createElement('a');
+      a.href = `data:image/png;base64,${png}`;
+      a.download = name;
+      a.click();
+      return;
+    }
+    const file = new File(Paths.cache, name);
+    if (file.exists) file.delete();
+    file.create();
+    file.write(png, { encoding: 'base64' });
+    await Sharing.shareAsync(file.uri, { mimeType: 'image/png', dialogTitle: 'Share QR code' });
+  });
+
 export const saveBackup = async () => {
   await send(`capsy-backup-${dayKey(new Date())}.json`, JSON.stringify({ app: 'capsy', version: 1, savedAt: new Date().toISOString(), data: snapshot() }), 'application/json');
   useStore.getState().set({ lastBackup: new Date().toISOString() });
@@ -47,11 +65,11 @@ export const exportEntries = () => send(`capsy-entries-${dayKey(new Date())}.csv
 export const readBackup = (text: string): Data => {
   const { app, data } = JSON.parse(text) as { app?: string; data?: Data };
   const lists = [data?.wallets, data?.entries, data?.bills, data?.goals];
-  const sound = data?.entries?.every((e) => typeof e.id === 'string' && Number.isFinite(e.amount) && !Number.isNaN(Date.parse(e.date))) && data.wallets?.every((w) => typeof w.id === 'string' && Number.isFinite(w.opening)) && data.bills?.every((b) => Array.isArray(b.paid) && Number.isFinite(b.amount)) && data.goals?.every((g) => Number.isFinite(g.target));
+  const sound = data?.entries?.every((e) => typeof e.id === 'string' && Number.isFinite(e.amount) && !Number.isNaN(Date.parse(e.date))) && data.wallets?.every((w) => typeof w.id === 'string' && Number.isFinite(w.opening) && (!w.qr || (typeof w.qr.data === 'string' && w.qr.data.length > 0 && w.qr.data.length < 2900))) && data.bills?.every((b) => Array.isArray(b.paid) && Number.isFinite(b.amount)) && data.goals?.every((g) => Number.isFinite(g.target));
   if (app !== 'capsy' || !data?.settings || !lists.every(Array.isArray) || !sound) throw new Error('Not a Capsy backup');
   // The passcode and location permission belong to the phone, not to the backup. Photos are not in it either.
   const now = upgrade(data);
-  return { ...now, goals: now.goals.map((g) => ({ ...g, photo: undefined })), settings: { ...now.settings, lock: false, onboarded: true, trips: { ...now.settings.trips, on: false } } };
+  return { ...now, wallets: now.wallets.map((w) => ({ ...w, logo: undefined })), goals: now.goals.map((g) => ({ ...g, photo: undefined })), settings: { ...now.settings, lock: false, onboarded: true, trips: { ...now.settings.trips, on: false } } };
 };
 export const pickBackup = () =>
   withoutLocking(async () => {

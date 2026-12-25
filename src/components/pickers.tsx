@@ -23,7 +23,7 @@ export function WalletSheet({ open, onClose, value, onPick, title = 'Choose a wa
           </Row>
         )}
         {wallets.map((w, i) => (
-          <Row key={w.id} tile={<ProviderTile provider={w.provider} />} title={w.name} sub={w.provider} right={peso(balance(w, entries))} last={i === wallets.length - 1} onPress={() => { onPick(w.id); onClose(); }}>
+          <Row key={w.id} tile={<ProviderTile provider={w.provider} logo={w.logo} />} title={w.name} sub={w.provider} right={peso(balance(w, entries))} last={i === wallets.length - 1} onPress={() => { onPick(w.id); onClose(); }}>
             <View style={{ width: 20 }}>{w.id === value && <Icon name="check" size={18} color={c.main} />}</View>
           </Row>
         ))}
@@ -100,7 +100,7 @@ function GoalWallets({ onClose, value, onPick, goalId }: { onClose: () => void; 
         {row(ALL_WALLETS, <IconTile name="stack" color="#FFFFFF" bg={c.tile} />, 'All wallets', 'Minus what you owe', totals(wallets, entries).net, !mine.length)}
         {mine.map((w, i) => {
           const used = goals.filter((g) => g.walletId === w.id && g.id !== goalId).map((g) => g.name);
-          return row(w.id, <ProviderTile provider={w.provider} />, w.name, used.length ? `Also used by ${used.join(' and ')}` : w.provider === 'Cash' ? 'On hand' : `${w.provider}${w.last4 ? ` •••• ${w.last4}` : ''}`, balance(w, entries), i === mine.length - 1);
+          return row(w.id, <ProviderTile provider={w.provider} logo={w.logo} />, w.name, used.length ? `Also used by ${used.join(' and ')}` : w.provider === 'Cash' ? 'On hand' : `${w.provider}${w.last4 ? ` •••• ${w.last4}` : ''}`, balance(w, entries), i === mine.length - 1);
         })}
       </ScrollView>
       <Button label={id === ALL_WALLETS ? 'Use all wallets' : 'Use this wallet'} disabled={!id} onPress={() => { onPick(id!); onClose(); }} />

@@ -4,6 +4,7 @@ import type { Entry } from './types';
 import { addDays, dayKey, fromKey } from './dates';
 import { peso, showTyped, typeKey } from './money';
 import { joinRows, parseReceipt, parseSpoken, wordsToDigits, matchWallet } from './parse';
+import { qrPath, readQr } from './qr';
 import { sampleData } from './sample';
 import { markDay, streakOf } from './streak';
 import { step, type TripState } from './trips';
@@ -11,6 +12,21 @@ import { upgrade } from './upgrade';
 
 const now = new Date(2026, 11, 22, 9, 41);
 const rule = { schedule: 'twice' as const, payDays: [15, 30], fridayBefore: false };
+
+describe('wallet QR codes', () => {
+  const tlv = (id: string, v: string) => `${id}${String(v.length).padStart(2, '0')}${v}`;
+  const code = (kind: string) => tlv('00', '01') + tlv('01', kind) + tlv('27', tlv('00', 'com.example.p2p') + tlv('01', 'SAMPLE')) + tlv('53', '608') + tlv('58', 'PH') + tlv('59', 'Sample Person') + tlv('63', 'ABCD');
+  it('reads the name on a payment code, and knows one-time codes', () => {
+    expect(readQr(code('11'))).toEqual({ payment: true, name: 'Sample Person', once: false });
+    expect(readQr(code('12')).once).toBe(true);
+    expect(readQr('https://example.com/pay')).toEqual({ payment: false, name: undefined, once: false });
+  });
+  it('draws a square code of a valid size', () => {
+    const { d, size } = qrPath(code('11'));
+    expect((size - 17) % 4).toBe(0);
+    expect(d.startsWith('M0 0h7v1h-7z')).toBe(true);
+  });
+});
 
 describe('pay periods', () => {
   it('runs from one payday to the day before the next', () => {
@@ -110,6 +126,11 @@ describe('jobs and paydays', () => {
     const r = moveRange(studio, now, false);
     expect([dayKey(r.from), dayKey(r.to)]).toEqual(['2026-12-22', '2027-01-14']);
     expect(dayKey(moveRange(studio, new Date(2026, 11, 30), false).from)).toBe('2026-12-31');
+  });
+  it('shows income on the day it came', () => {
+    const e: Entry = { id: 'i', kind: 'income', title: 'Gift', amount: 700, category: 'income', walletId: data.wallets[0].id, date: now.toISOString() };
+    const day = (list: Entry[]) => summarize({ ...data, entries: list }, now).byDay.find((d) => d.key === dayKey(now))!;
+    expect([day([...data.entries, e]).came - day(data.entries).came, day([...data.entries, e]).spent - day(data.entries).spent]).toEqual([700, 0]);
   });
   it('leaves every balance alone when a bill has no wallet', () => {
     const paid: Entry = { id: 'n', kind: 'expense', title: 'Dues', amount: 900, category: 'bills', walletId: '', billId: 'b', date: now.toISOString() };

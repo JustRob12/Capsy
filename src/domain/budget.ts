@@ -152,7 +152,8 @@ export const summarize = (data: Data, now: Date, p = periodFor(now, mainJob(data
     const date = addDays(p.start, i);
     const key = dayKey(date);
     const list = everyday.filter((e) => dayKey(new Date(e.date)) === key);
-    return { date, key, entries: list, spent: list.reduce((n, e) => n + e.amount, 0) };
+    const income = mine.filter((e) => e.kind === 'income' && dayKey(new Date(e.date)) === key);
+    return { date, key, entries: list, spent: list.reduce((n, e) => n + e.amount, 0), income, came: income.reduce((n, e) => n + e.amount, 0) };
   });
   const byCategory: Partial<Record<CategoryId, number>> = {};
   for (const e of everyday) byCategory[e.category] = (byCategory[e.category] ?? 0) + e.amount;

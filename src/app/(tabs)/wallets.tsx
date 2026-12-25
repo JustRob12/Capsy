@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { Card, Chip, Empty, enter, layout, Press, ProviderTile, Rolling, Round, Row, s, Screen, T } from '@/components/ui';
+import { Card, Chip, Empty, enter, layout, Press, Rolling, Round, Row, s, Screen, T } from '@/components/ui';
 import { Icon } from '@/components/icon';
-import { WalletCard } from '@/components/wallet-card';
+import { WalletCard, WalletTile } from '@/components/wallet-card';
 import { balance, totals } from '@/domain/budget';
 import { dayInMonth, shortDate, startOfDay } from '@/domain/dates';
 import { peso } from '@/domain/money';
@@ -68,19 +68,19 @@ export default function Wallets() {
         <>
           <Animated.View entering={enter(2)} style={{ marginHorizontal: -16 }}>
             <Animated.ScrollView horizontal onScroll={onScroll} scrollEventThrottle={16} decelerationRate="fast" snapToInterval={step} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingLeft: 16, paddingRight: Math.max(16, width - card - 16), gap: 12, paddingBottom: 26 }}>
-              {wallets.map((w, i) => <Slide key={w.id} i={i} x={x} step={step} width={card}><Press scale={0.97} onPress={() => open(w)}><WalletCard wallet={w} balance={balance(w, entries)} hidden={hidden} height={184} /></Press></Slide>)}
+              {wallets.map((w, i) => <Slide key={w.id} i={i} x={x} step={step} width={card}><Press scale={0.97} onPress={() => open(w)}><WalletCard wallet={w} balance={balance(w, entries)} hidden={hidden} height={184} onQr={() => router.push({ pathname: '/wallet/qr', params: { id: w.id } })} /></Press></Slide>)}
             </Animated.ScrollView>
             <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: -8 }}>{wallets.map((w, i) => <Dot key={w.id} i={i} x={x} step={step} />)}</View>
           </Animated.View>
           <Animated.View entering={enter(3)} style={{ gap: 8 }}>
             <View style={s.section}><T t="title">Your wallets</T><Press onPress={() => router.push('/wallet/choose')} hitSlop={10} style={[s.row, { gap: 5 }]}><Icon name="plus" size={16} color={c.deep} /><T t="subStrong" c="deep">Add</T></Press></View>
             <Card pad={4} style={{ paddingHorizontal: 16 }}>
-              {wallets.map((w, i) => <Row key={w.id} tile={<ProviderTile provider={w.provider} />} title={w.name} sub={sub(w)} right={money(balance(w, entries))} last={i === wallets.length - 1} onPress={() => open(w)} />)}
+              {wallets.map((w, i) => <Row key={w.id} tile={<WalletTile wallet={w} />} title={w.name} sub={sub(w)} right={money(balance(w, entries))} last={i === wallets.length - 1} onPress={() => open(w)} />)}
             </Card>
           </Animated.View>
         </>
       ) : shown.length ? (
-        shown.map((w, i) => <Animated.View key={w.id} entering={enter(i)} layout={layout}><Press scale={0.98} onPress={() => open(w)}><WalletCard wallet={w} balance={balance(w, entries)} hidden={hidden} /></Press></Animated.View>)
+        shown.map((w, i) => <Animated.View key={w.id} entering={enter(i)} layout={layout}><Press scale={0.98} onPress={() => open(w)}><WalletCard wallet={w} balance={balance(w, entries)} hidden={hidden} onQr={() => router.push({ pathname: '/wallet/qr', params: { id: w.id } })} /></Press></Animated.View>)
       ) : (
         <Empty key={type} icon={type === 'Bank' ? 'bank' : type === 'E-bank' ? 'phone' : 'peso'} title={`No ${type.toLowerCase()} wallets yet`} text="Add one to see its balance here." action="Add a wallet" onAction={() => router.push({ pathname: '/wallet/choose', params: { type } })} />
       )}

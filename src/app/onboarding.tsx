@@ -186,7 +186,7 @@ export default function Onboarding() {
         </View>
         {wallets.length > 0 && (
           <Card pad={4} style={{ paddingHorizontal: 16 }}>
-            {wallets.map((w, i) => <Animated.View key={w.id} entering={enter(i)} layout={layout}><Row tile={<ProviderTile provider={w.provider} />} title={w.name} sub={`${w.provider}, ${w.credit ? 'credit card' : w.type.toLowerCase()}`} right={peso(w.opening)} last={i === wallets.length - 1} onPress={() => open(`/wallet/new?id=${w.id}`)} /></Animated.View>)}
+            {wallets.map((w, i) => <Animated.View key={w.id} entering={enter(i)} layout={layout}><Row tile={<ProviderTile provider={w.provider} logo={w.logo} />} title={w.name} sub={`${w.provider}, ${w.credit ? 'credit card' : w.type.toLowerCase()}`} right={peso(w.opening)} last={i === wallets.length - 1} onPress={() => open(`/wallet/new?id=${w.id}`)} /></Animated.View>)}
           </Card>
         )}
       </>

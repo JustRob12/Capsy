@@ -47,6 +47,7 @@ const ICONS = {
   scan: ['doc.text.viewfinder', 'scan'],
   camera: ['camera.fill', 'camera'],
   photo: ['photo.fill', 'image'],
+  qr: ['qrcode', 'qr-code'],
   search: ['magnifyingglass', 'search'],
   gear: ['gearshape.fill', 'settings'],
   lock: ['lock.fill', 'lock-closed'],

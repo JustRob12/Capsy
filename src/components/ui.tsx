@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -8,8 +9,10 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Swit
 import Animated, { FadeInDown, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { providerFor } from '@/domain/catalog';
+import { photoUri } from '@/services/photos';
 import { alpha, TYPE, useColors, type Colors, type TypeName } from '@/theme';
 import { Icon, type IconName } from './icon';
+import { LOGOS } from './logos';
 
 export const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 export const SOFT = { damping: 20, stiffness: 130, mass: 0.9 };
@@ -96,7 +99,11 @@ export function IconTile({ name, size = 44, color, bg }: { name: string; size?: 
   );
 }
 
-export function ProviderTile({ provider, size = 44, light }: { provider: string; size?: number; light?: boolean }) {
+export function ProviderTile({ provider, size = 44, light, logo }: { provider: string; size?: number; light?: boolean; logo?: string }) {
+  const c = useColors();
+  const picture = logo ? { uri: photoUri(logo) } : LOGOS[provider];
+  // A thin edge keeps a logo apart from a card or a row of the same color.
+  if (picture) return <View style={{ width: size, height: size, borderRadius: size * 0.31, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: light ? 1.5 : StyleSheet.hairlineWidth, borderColor: light ? '#FFFFFF' : c.line }}><Image source={picture} style={{ flex: 1 }} contentFit="cover" /></View>;
   const p = providerFor(provider);
   const n = [...p.mark].length;
   return (
