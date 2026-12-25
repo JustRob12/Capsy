@@ -1,0 +1,67 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { EntryRow } from '@/components/entry-row';
+import { Icon, type IconName } from '@/components/icon';
+import { confirm, toast } from '@/components/overlays';
+import { InputSheet } from '@/components/pickers';
+import { Sheet } from '@/components/sheet';
+import { Card, enter, Press, Round, Row, s, Screen, Section, T } from '@/components/ui';
+import { WalletCard } from '@/components/wallet-card';
+import { balance, inPeriod, periodFor } from '@/domain/budget';
+import { categoryFor } from '@/domain/catalog';
+import { longDate } from '@/domain/dates';
+import { peso, toNumber } from '@/domain/money';
+import { snapshot, useNow, useStore } from '@/store';
+import { useColors } from '@/theme';
+
+function Action({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const c = useColors();
+  return <Press onPress={onPress} style={{ alignItems: 'center', gap: 8, width: 100 }}><View style={[s.center, { width: 56, height: 56, borderRadius: 28, backgroundColor: c.card }]}><Icon name={icon} size={23} color={c.main} /></View><T t="footStrong">{label}</T></Press>;
+}
+
+export default function WalletDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { wallets, entries, settings } = useStore();
+  const now = useNow();
+  const [sheet, setSheet] = useState<'fix' | 'more'>();
+  const w = wallets.find((x) => x.id === id);
+  if (!w) return <Screen title="Wallet"><T center c="slateDeep">This wallet was deleted.</T></Screen>;
+  const have = balance(w, entries);
+  const p = periodFor(now, settings);
+  const mine = entries.filter((e) => e.walletId === id || e.toWalletId === id);
+  const list = mine.filter((e) => inPeriod(e.date, p));
+  const remove = async () => {
+    setSheet(undefined);
+    const yes = await confirm({ title: `Delete ${w.name}?`, message: `Its ${mine.length} ${mine.length === 1 ? 'entry' : 'entries'} will be deleted too. Your real ${w.provider === 'Cash' ? 'cash' : 'account'} is not touched.`, yes: 'Delete wallet', no: 'Keep it' });
+    if (!yes) return;
+    const before = snapshot();
+    router.back();
+    // The screen slides away first, so it does not turn blank on the way out.
+    setTimeout(() => { useStore.getState().removeWallet(id); toast(`${w.name} deleted`, () => useStore.getState().replace(before)); }, 350);
+  };
+  return (
+    <Screen title={w.name} right={<Round icon="more" label="More" onPress={() => setSheet('more')} />}>
+      <Animated.View entering={enter(0)}><WalletCard wallet={w} balance={have} /></Animated.View>
+      <Animated.View entering={enter(1)} style={{ flexDirection: 'row', justifyContent: 'space-evenly', paddingTop: 6 }}>
+        {w.credit ? <Action icon="check" label="Pay card" onPress={() => router.push({ pathname: '/transfer', params: { to: id } })} /> : <Action icon="plus" label="Add money" onPress={() => router.push({ pathname: '/add', params: { kind: 'income', walletId: id } })} />}
+        <Action icon="swap" label="Transfer" onPress={() => router.push({ pathname: '/transfer', params: { from: id } })} />
+        <Action icon="pencil" label="Fix balance" onPress={() => setSheet('fix')} />
+      </Animated.View>
+      <Section i={2} title="This cutoff" action="See all" onAction={() => router.push({ pathname: '/history', params: { walletId: id } })}>
+        <Card pad={4} style={{ paddingHorizontal: 16 }}>
+          {list.length ? list.map((e, i) => <EntryRow key={e.id} entry={e} walletId={id} sub={longDate(new Date(e.date))} note={e.kind === 'transfer' ? 'Transfer' : categoryFor(e.category).name} last={i === list.length - 1} />) : <Row icon="clock" title="Nothing yet" sub="Entries from this wallet show up here" last />}
+        </Card>
+      </Section>
+      <InputSheet open={sheet === 'fix'} onClose={() => setSheet(undefined)} money title={w.credit ? 'How much do you owe?' : 'What is the real balance?'} sub="Capsy starts from this amount. Your daily amount stays the same." value={String(Math.abs(have))} action="Fix balance" onSave={(v) => { useStore.getState().updateWallet(id, { opening: w.opening + toNumber(v) * (w.credit ? -1 : 1) - have }); toast(`Balance is now ${peso(toNumber(v))}`); }} />
+      <Sheet open={sheet === 'more'} onClose={() => setSheet(undefined)} title={w.name}>
+        <View>
+          <Row icon="pencil" title="Edit wallet" sub="Name, color and card digits" onPress={() => { setSheet(undefined); router.push({ pathname: '/wallet/new', params: { id } }); }} />
+          {!w.credit && <Row icon="briefcase" title="Pay goes here" sub={settings.payWalletId === id ? 'Your pay is added here' : 'Use this wallet on payday'} onPress={() => { useStore.getState().set({ payWalletId: id }); setSheet(undefined); toast(`Pay now goes to ${w.name}`); }}>{settings.payWalletId === id && <Icon name="check" size={18} color="#1F7A4D" />}</Row>}
+          <Row icon="trash" title="Delete wallet" sub="You will be asked first" last onPress={remove} />
+        </View>
+      </Sheet>
+    </Screen>
+  );
+}

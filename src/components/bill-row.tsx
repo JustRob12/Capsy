@@ -1,0 +1,37 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { daysBetween, inDays, longDate } from '@/domain/dates';
+import { peso } from '@/domain/money';
+import type { Bill } from '@/domain/types';
+import { useNow, useStore } from '@/store';
+import { toast } from './overlays';
+import { Sheet } from './sheet';
+import { Button, cheer, Row } from './ui';
+
+export function BillRow({ bill, date, last, note }: { bill: Bill; date: Date; last?: boolean; note?: string }) {
+  const now = useNow();
+  const [open, setOpen] = useState(false);
+  const wallet = useStore((s) => s.wallets.find((w) => w.id === bill.walletId));
+  const pay = () => {
+    setOpen(false);
+    const st = useStore.getState();
+    const before = { entries: st.entries, bills: st.bills };
+    st.payBill(bill.id, date);
+    cheer();
+    toast(`${bill.name} is paid`, () => useStore.setState(before));
+  };
+  const n = daysBetween(now, date);
+  return (
+    <>
+      <Row icon={bill.icon} title={bill.name} sub={longDate(date)} right={peso(bill.amount)} note={note ?? (n < 0 ? 'Overdue' : inDays(n))} last={last} onPress={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} title={bill.name} sub={`Due ${longDate(date)}`}>
+        <Row icon="card" title={wallet?.name ?? 'No wallet'} sub="Paid from" right={peso(bill.amount)} note="Every month" last />
+        <View style={{ gap: 8 }}>
+          {wallet && <Button label="Mark as paid" onPress={pay} />}
+          <Button label="Edit bill" kind="soft" onPress={() => { setOpen(false); router.push({ pathname: '/bill', params: { id: bill.id } }); }} />
+        </View>
+      </Sheet>
+    </>
+  );
+}

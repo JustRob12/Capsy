@@ -1,0 +1,194 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, useAnimatedStyle, useSharedValue, withDelay, withSpring, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon, type IconName } from '@/components/icon';
+import { Kin } from '@/components/kin';
+import { NameCapsule } from '@/components/name-capsule';
+import { buzz, confirm, toast } from '@/components/overlays';
+import { PaydayPicker, type Pay } from '@/components/payday-picker';
+import { Button, Card, cheer, enter, layout, Press, ProviderTile, Rolling, Round, Row, s, SOFT, T } from '@/components/ui';
+import { periodFor } from '@/domain/budget';
+import { daysBetween } from '@/domain/dates';
+import { peso } from '@/domain/money';
+import { pickBackup } from '@/services/backup';
+import { useNow, useStore, useSummary } from '@/store';
+import { alpha, TYPE, useColors } from '@/theme';
+
+const STEPS = ['intro', 'name', 'hello', 'capsule', 'payday', 'wallets', 'done'] as const;
+type Step = (typeof STEPS)[number];
+
+function Column({ i, fill, icon, height }: { i: number; fill: number; icon: IconName; height: number }) {
+  const c = useColors();
+  const h = useSharedValue(0);
+  useEffect(() => { h.set(withDelay(200 + i * 110, withSpring(fill, SOFT))); }, [h, i, fill]);
+  const a = useAnimatedStyle(() => ({ height: h.value * height }));
+  return (
+    <View style={{ flex: 1, height, borderRadius: 32, backgroundColor: alpha('#FFFFFF', 0.24), justifyContent: 'flex-end', overflow: 'hidden' }}>
+      <Animated.View style={[{ borderRadius: 32, backgroundColor: '#FFFFFF', alignItems: 'center', paddingTop: 18, overflow: 'hidden' }, a]}><Icon name={icon} size={28} color={c.main} /></Animated.View>
+    </View>
+  );
+}
+
+export default function Onboarding() {
+  const c = useColors();
+  const inset = useSafeAreaInsets();
+  const now = useNow();
+  const { height } = useWindowDimensions();
+  const [at, setAt] = useState(0);
+  const [forward, setForward] = useState(true);
+  const settings = useStore((x) => x.settings);
+  const wallets = useStore((x) => x.wallets);
+  const [name, setName] = useState(settings.name);
+  const [capsule, setCapsule] = useState(settings.capsule);
+  const [pay, setPay] = useState<Pay>({ schedule: settings.schedule, payDays: settings.payDays, fridayBefore: settings.fridayBefore, takeHome: settings.takeHome });
+  const sum = useSummary();
+  const step: Step = STEPS[at];
+  const go = (n: number) => { setForward(n > at); setAt(n); };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (at === 0) return false; go(at - 1); return true; });
+    return () => sub.remove();
+  });
+  const save = useStore.getState().set;
+
+  const next = () => {
+    if (step === 'name') save({ name: name.trim() });
+    if (step === 'capsule') save({ capsule: capsule.trim() });
+    if (step === 'payday') save(pay);
+    if (step === 'wallets') {
+      const st = useStore.getState();
+      const main = st.wallets.find((w) => w.type === 'Bank' && !w.credit) ?? st.wallets.find((w) => !w.credit);
+      // The balances just typed in already include this cutoff's pay.
+      const p = periodFor(new Date(), st.settings);
+      const left = daysBetween(new Date(), p.end) + 1;
+      // Part of this cutoff is already over, so only the rest of its pay is planned.
+      const used = Math.round(st.settings.takeHome * (left / p.days)) - st.settings.takeHome;
+      save({ payWalletId: st.settings.payWalletId ?? main?.id, startedAt: new Date().toISOString(), paydaysDone: [p.key], carried: { [p.key]: used } });
+      cheer();
+    }
+    if (step === 'done') { save({ onboarded: true }); router.replace('/home'); return; }
+    go(at + 1);
+  };
+  const restore = async () => {
+    try {
+      const data = await pickBackup();
+      if (!data) return;
+      useStore.getState().replace(data);
+      cheer();
+      toast('Your backup is restored');
+      router.replace('/home');
+    } catch {
+      buzz();
+      await confirm({ type: 'confirm', icon: 'doc', title: 'This file cannot be restored', message: 'Choose the capsy-backup file you saved from Settings.', yes: 'OK', no: 'Close' });
+    }
+  };
+  const blocked = (step === 'name' && !name.trim()) || (step === 'capsule' && !capsule.trim()) || (step === 'payday' && !pay.takeHome) || (step === 'wallets' && !wallets.length);
+  const label = { intro: 'Get started', name: 'Continue', hello: 'Start setup', capsule: `Meet ${capsule.trim() || 'your capsule'}`, payday: 'Continue', wallets: 'Finish setup', done: 'Go to Home' }[step];
+  const colored = step === 'intro' || step === 'hello' || step === 'done';
+  const count = { capsule: 1, payday: 2, wallets: 3 }[step as string];
+  const open = (href: string) => router.push(href as never);
+  const has = (t: string) => wallets.some((w) => (t === 'credit' ? w.credit : t === 'Cash' ? w.type === 'Personal' : w.type === t && !w.credit));
+
+  const head = (title: string, text: string) => <View style={{ gap: 6, paddingHorizontal: 4 }}><T t="large" accessibilityRole="header">{title}</T><T c="slateDeep">{text}</T></View>;
+  let body: ReactNode;
+  if (step === 'intro') {
+    const tall = Math.min(380, height * 0.43);
+    body = (
+      <View style={{ flex: 1, justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {([['food', 0.4], ['home', 0.61], ['bus', 0.29], ['target', 0.79], ['gift', 0.5]] as const).map(([icon, fill], i) => <Column key={icon} i={i} icon={icon} fill={fill} height={tall} />)}
+          <Animated.View entering={ZoomIn.delay(900).springify().damping(11)} style={{ position: 'absolute', left: 0, right: 0, bottom: tall * 0.27, alignItems: 'center' }}><Kin size={tall * 0.33} onColor day={15} level={0.45} /></Animated.View>
+        </View>
+        <View style={{ gap: 10, paddingVertical: 18 }}>
+          <Animated.View entering={enter(5)}><T t="large" color="#FFFFFF">Make it to payday with money left</T></Animated.View>
+          <Animated.View entering={enter(7)}><T color="#FFFFFF">Capsy sets aside your bills and savings, then shows what is safe to spend each day.</T></Animated.View>
+        </View>
+      </View>
+    );
+  } else if (step === 'name') {
+    body = (
+      <>
+        {head("What's your name?", 'A first name or nickname is fine.')}
+        <View style={{ borderWidth: 2, borderColor: c.main, borderRadius: 24, backgroundColor: c.card, height: 72, justifyContent: 'center', paddingHorizontal: 20 }}>
+          <TextInput autoFocus accessibilityLabel="Your name" value={name} onChangeText={setName} maxLength={24} autoCapitalize="words" autoComplete="given-name" textContentType="givenName" returnKeyType="next" onSubmitEditing={() => name.trim() && next()} placeholder="Name" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 60, lineHeight: undefined, paddingVertical: 0, fontSize: 24 }]} />
+        </View>
+        <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>Your name stays on this phone.</T>
+      </>
+    );
+  } else if (step === 'hello') {
+    body = (
+      <>
+        <View style={{ gap: 6 }}><T t="large" color="#FFFFFF" center>Hi {name.trim()}, welcome</T><T color="#FFFFFF" center>Good to have you at Capsy.</T></View>
+        <View style={s.center}><Kin size={230} onColor day={15} level={0.5} /></View>
+        <Card style={{ gap: 2, paddingTop: 18, boxShadow: '0 6px 24px rgba(26,28,30,0.08)' }}>
+          <T t="title">Three things to set up</T>
+          <Row icon="heart" title="Name your capsule" sub="It keeps you company until payday" />
+          <Row icon="calendar" title="Set your payday" sub="So we know when money comes in" />
+          <Row icon="card" title="Add your wallets" sub="Bank, e-bank or personal" last />
+        </Card>
+      </>
+    );
+  } else if (step === 'capsule') body = <>{head('Name your capsule', 'Think of it as a pet. It fills up on payday and empties as you spend.')}<NameCapsule value={capsule} onChange={setCapsule} /></>;
+  else if (step === 'payday') body = <>{head('When do you get paid?', 'Your spending resets on these days.')}<PaydayPicker value={pay} onChange={setPay} /></>;
+  else if (step === 'wallets') {
+    const tiles = [
+      { key: 'Bank', label: 'Bank', icon: 'bank', go: '/wallet/choose?type=Bank' },
+      { key: 'E-bank', label: 'E-bank', icon: 'phone', go: '/wallet/choose?type=E-bank' },
+      { key: 'Cash', label: 'Cash', icon: 'peso', go: '/wallet/new?provider=Cash' },
+      { key: 'credit', label: 'Credit card', icon: 'card', go: '/wallet/choose?credit=1' },
+    ] as const;
+    body = (
+      <>
+        {head('Where is your money?', 'Pick the ones you use. Balances stay on this phone.')}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          {tiles.map((t) => {
+            const on = has(t.key);
+            return (
+              <Press key={t.key} onPress={() => open(t.go)} style={{ width: '48%', flexGrow: 1, height: 108, borderRadius: 24, padding: 16, justifyContent: 'space-between', borderWidth: 2, borderColor: on ? c.main : c.card, backgroundColor: on ? c.tint : c.card }}>
+                <View style={s.between}><Icon name={t.icon} size={26} color={c.main} />{on ? <Animated.View entering={ZoomIn.springify().damping(11)}><Icon name="checkCircle" size={22} color={c.main} /></Animated.View> : <Icon name="plus" size={20} color={c.slateDeep} />}</View>
+                <T t="headline">{t.label}</T>
+              </Press>
+            );
+          })}
+        </View>
+        {wallets.length > 0 && (
+          <Card pad={4} style={{ paddingHorizontal: 16 }}>
+            {wallets.map((w, i) => <Animated.View key={w.id} entering={enter(i)} layout={layout}><Row tile={<ProviderTile provider={w.provider} />} title={w.name} sub={`${w.provider}, ${w.credit ? 'credit card' : w.type.toLowerCase()}`} right={peso(w.opening)} last={i === wallets.length - 1} onPress={() => open(`/wallet/new?id=${w.id}`)} /></Animated.View>)}
+          </Card>
+        )}
+      </>
+    );
+  } else
+    body = (
+      <>
+        <View style={{ gap: 6 }}><T t="large" color="#FFFFFF" center>You and {capsule} are ready</T><T color="#FFFFFF" center>{`Your first cutoff ends in ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}.`}</T></View>
+        <View style={s.center}><Kin size={250} onColor pose="happy" day={now.getDate()} level={1} /></View>
+        <Card style={{ alignItems: 'center', gap: 4, paddingVertical: 20, boxShadow: '0 6px 24px rgba(26,28,30,0.08)' }}>
+          <T t="subStrong" c="slateDeep">Safe to spend until payday</T>
+          <Rolling value={peso(sum.left)} fit={290} />
+          <T t="sub" c="slateDeep">{`${peso(sum.perDay)} a day for ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}`}</T>
+        </Card>
+        <T c="slateDeep" center style={{ paddingHorizontal: 20 }}>Add bills and goals next, and {capsule} will set that money aside for you.</T>
+      </>
+    );
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: step === 'intro' ? c.main : colored ? c.home : c.page }}>
+      <StatusBar style={colored || c.dark ? 'light' : 'dark'} animated />
+      {(step === 'hello' || step === 'done') && <Animated.View entering={FadeIn.duration(350)} exiting={FadeOut.duration(250)} style={StyleSheet.absoluteFill}><LinearGradient colors={[c.main, c.main, c.middle, c.home]} locations={[0, 0.25, 0.41, 0.6]} start={{ x: 0.55, y: 0 }} end={{ x: 0.45, y: 1 }} style={{ flex: 1 }} /></Animated.View>}
+      <View style={{ paddingTop: inset.top + 4, height: inset.top + (colored ? 14 : 56), paddingHorizontal: 16 }}>
+        {!colored && <Animated.View entering={FadeIn} style={[s.between]}><Round icon="left" label="Back" onPress={() => go(at - 1)} /><T t="headline">{count ? `Step ${count} of 3` : ''}</T><View style={{ width: 44 }} /></Animated.View>}
+      </View>
+      <Animated.View key={step} style={{ flex: 1 }} entering={at === 0 && forward ? undefined : (forward ? SlideInRight : SlideInLeft).springify().damping(24).stiffness(190)} exiting={(forward ? SlideOutLeft : SlideOutRight).duration(260)}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 16, paddingTop: 14, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{body}</ScrollView>
+      </Animated.View>
+      <View style={{ paddingHorizontal: 16, paddingBottom: inset.bottom + 14, paddingTop: 8, gap: 4 }}>
+        <Button label={label} kind={step === 'intro' ? 'white' : 'main'} disabled={blocked} onPress={next} />
+        {step === 'intro' && <Press onPress={restore} style={[s.center, { height: 48 }]}><T t="headline" color="#FFFFFF">Restore a backup</T></Press>}
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
