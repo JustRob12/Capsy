@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { BillRow } from '@/components/bill-row';
+import { GoalTile } from '@/components/goal-row';
 import { Icon } from '@/components/icon';
 import { Bar, Button, Card, Empty, enter, IconTile, layout, Press, Rolling, Round, s, Screen, Section, Segmented, SPRING, T } from '@/components/ui';
 import { billsIn, goalBalance, nextDue, type Period } from '@/domain/budget';
@@ -11,7 +11,6 @@ import { categoryFor } from '@/domain/catalog';
 import { addDays, dayKey, daysBetween } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import type { CategoryId, Data } from '@/domain/types';
-import { photoUri } from '@/services/photos';
 import { useData, useNow, useSummary } from '@/store';
 import { useColors } from '@/theme';
 
@@ -98,7 +97,7 @@ function Goals({ data }: { data: Data }) {
         <Card key={g.id} i={i + 1} pad={0}>
           <Press scale={0.98} onPress={() => router.push(`/goal/${g.id}`)} style={{ padding: 16, gap: 14 }}>
             <View style={s.row}>
-              {g.photo ? <Image source={{ uri: photoUri(g.photo) }} style={{ width: 44, height: 44, borderRadius: 14 }} contentFit="cover" /> : <IconTile name={g.icon} />}
+              <GoalTile goal={g} />
               <View style={{ flex: 1 }}><T t="headline" numberOfLines={1}>{g.name}</T><T t="foot" c="slateDeep" numberOfLines={1}>{data.wallets.find((w) => w.id === g.walletId)?.name ?? 'All wallets'}</T></View>
               <Icon name="right" size={15} color={c.slate} />
             </View>
@@ -112,11 +111,16 @@ function Goals({ data }: { data: Data }) {
   );
 }
 
+type Tab = 'Bills' | 'Budgets' | 'Goals';
 export default function Plan() {
   const data = useData();
   const now = useNow();
   const sum = useSummary();
-  const [tab, setTab] = useState<'Bills' | 'Budgets' | 'Goals'>('Bills');
+  const { tab: wanted } = useLocalSearchParams<{ tab?: Tab }>();
+  const [tab, show] = useState<Tab>(wanted ?? 'Bills');
+  // Home opens this page on bills or goals. Choosing another part here clears that, so the same link works again.
+  useEffect(() => { if (wanted) show(wanted); }, [wanted]);
+  const setTab = (t: Tab) => { show(t); router.setParams({ tab: undefined }); };
   return (
     <Screen tab title="Plan" right={<Round icon="plus" label={tab === 'Bills' ? 'Add a bill' : tab === 'Budgets' ? 'Add a budget' : 'Start a goal'} onPress={() => router.push(tab === 'Bills' ? '/bill' : tab === 'Budgets' ? '/budget/add' : '/goal/new')} />}>
       <Segmented items={(['Bills', 'Budgets', 'Goals'] as const).map((v) => ({ value: v, label: v }))} value={tab} onChange={setTab} />

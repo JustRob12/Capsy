@@ -28,4 +28,6 @@ export const relativeDay = (d: Date, now: Date) => {
   const n = daysBetween(d, now);
   return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : longDate(d);
 };
+/** How a due date reads after a bill's name. */
+export const dueWords = (n: number) => (n < 0 ? 'is overdue' : n === 0 ? 'is due today' : n === 1 ? 'is due tomorrow' : `is due in ${n} days`);
 export const inDays = (n: number) => (n <= 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`);

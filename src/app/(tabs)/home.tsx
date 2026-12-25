@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BillRow } from '@/components/bill-row';
 import { DayBars } from '@/components/day-bars';
 import { EntryRow } from '@/components/entry-row';
+import { GoalRow } from '@/components/goal-row';
 import { Icon } from '@/components/icon';
 import { Kin } from '@/components/kin';
 import { pickPlay, STAGE, useKinPlay } from '@/components/kin-play';
@@ -15,8 +16,8 @@ import { dismiss } from '@/components/overlays';
 import { StreakDays } from '@/components/streak-days';
 import { Sheet } from '@/components/sheet';
 import { Button, Card, cheer, enter, Fade, LightStatus, Press, Rolling, Round, Row, s, Section, SOFT, T, TAB_SPACE } from '@/components/ui';
-import { billsIn, mainJob, nextPayday, nextPays, previousPeriod, type Summary } from '@/domain/budget';
-import { clock, dayKey, daysBetween, inDays, longDate, shortDate } from '@/domain/dates';
+import { billsIn, dueSoon, goalBalance, mainJob, nextDue, nextPayday, nextPays, previousPeriod, type Summary } from '@/domain/budget';
+import { clock, dayKey, daysBetween, dueWords, inDays, longDate, shortDate } from '@/domain/dates';
 import { refreshNow, useData, useMoney, useNow, useStore, useStreak, useSummary } from '@/store';
 import { alpha, TYPE, useColors } from '@/theme';
 
@@ -77,6 +78,7 @@ export default function Home() {
   const today = dayKey(now);
   const fresh = !settings.active.length && !entries.some((e) => e.kind === 'expense');
   const due = billsIn(bills, sum.period).filter((b) => !b.paid);
+  const soon = settings.reminders.bills ? dueSoon(bills, sum.period, now) : [];
   const hour = now.getHours();
   const hello = fresh ? 'Welcome' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const pace = Math.floor((sum.income - sum.bills) / sum.period.days);
@@ -126,6 +128,27 @@ export default function Home() {
     </Card>
   );
 
+  // With nothing left before payday, the next bills after it still show.
+  const later = bills.map((bill) => ({ bill, date: nextDue(bill, now) })).sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 3);
+  const list = due.length ? due : later;
+  const Bills = (
+    <Section i={5} title={bills.length && !due.length ? 'Next bills' : 'Due before payday'} action={bills.length ? 'See all' : undefined} onAction={() => router.navigate({ pathname: '/plan', params: { tab: 'Bills' } })}>
+      <Card pad={4} style={[lift, { paddingHorizontal: 16 }]}>
+        {list.length ? list.map((b, i) => <BillRow key={b.bill.id} bill={b.bill} date={b.date} last={i === list.length - 1} money={money} />)
+          : <Row icon="calendar" title="Add your bills" sub="Set them aside on payday" last chevron onPress={() => router.push('/bill')} />}
+      </Card>
+    </Section>
+  );
+  const saved = goals.map((g) => ({ g, have: Math.max(0, goalBalance(g, wallets, entries)) })).sort((a, b) => Number(a.have >= a.g.target) - Number(b.have >= b.g.target) || b.have / b.g.target - a.have / a.g.target).slice(0, 3);
+  const Goals = (
+    <Section i={6} title="Goals" action={goals.length ? 'See all' : undefined} onAction={() => router.navigate({ pathname: '/plan', params: { tab: 'Goals' } })}>
+      <Card pad={4} style={[lift, { paddingHorizontal: 16 }]}>
+        {saved.length ? saved.map(({ g, have }, i) => <GoalRow key={g.id} goal={g} have={have} money={money} last={i === saved.length - 1} />)
+          : <Row icon="target" title="Start a goal" sub="For one wallet or all wallets" last chevron onPress={() => router.push('/goal/new')} />}
+      </Card>
+    </Section>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: c.home }}>
       <LightStatus />
@@ -136,7 +159,10 @@ export default function Home() {
           <Animated.View entering={enter(0)} style={[s.between, { gap: 8, paddingLeft: 4 }]}>
             <T color="#FFFFFF" style={{ flex: 1 }} numberOfLines={1}>{hello}, {settings.name || 'friend'}</T>
             <Press onPress={() => router.push('/streak')} accessibilityLabel={`Your streak, ${streak.count} ${streak.count === 1 ? 'day' : 'days'}`} hitSlop={6} style={[s.center, { flexDirection: 'row', gap: 6, height: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: alpha('#FFFFFF', 0.24) }]}><Icon name="flame" size={18} color="#FFFFFF" /><T t="headline" color="#FFFFFF" allowFontScaling={false}>{streak.count}</T></Press>
-            <Round icon="bell" label="Reminders" color="#FFFFFF" bg={alpha('#FFFFFF', 0.24)} onPress={() => router.push('/settings/reminders')} />
+            <View>
+              <Round icon="bell" label={soon.length ? `Notifications, ${soon.length} due soon` : 'Notifications'} color="#FFFFFF" bg={alpha('#FFFFFF', 0.24)} onPress={() => router.push('/notices')} />
+              {soon.length > 0 && <View pointerEvents="none" style={[s.center, { position: 'absolute', right: -3, top: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#FFFFFF' }]}><T t="tab" color="#232526" allowFontScaling={false}>{soon.length}</T></View>}
+            </View>
             <Round icon="person" label="Settings" color="#FFFFFF" bg={alpha('#FFFFFF', 0.24)} onPress={() => router.push('/settings')} />
           </Animated.View>
 
@@ -161,6 +187,12 @@ export default function Home() {
             </Card>
           </View>
 
+          {soon.length > 0 && (
+            <Card i={3} pad={4} style={[lift, { paddingHorizontal: 16 }]}>
+              <Row icon={soon.length === 1 ? soon[0].bill.icon : 'bell'} title={soon.length === 1 ? `${soon[0].bill.name} ${dueWords(daysBetween(now, soon[0].date))}` : `${soon.length} bills are due soon`} sub={soon.length === 1 ? `${money(soon[0].bill.amount)}, ${longDate(soon[0].date)}` : `${soon[0].bill.name} ${dueWords(daysBetween(now, soon[0].date))}`} last chevron onPress={() => router.push('/notices')} />
+            </Card>
+          )}
+
           {recap && (
             <Card i={3} pad={4} style={[lift, { paddingHorizontal: 16 }]}>
               <Row icon="sparkles" title="Your payday recap is ready" sub="See how the last cutoff went" last chevron onPress={() => router.push('/recap')} />
@@ -175,11 +207,9 @@ export default function Home() {
                 <Button label="Add an expense" onPress={() => router.push('/add')} style={{ marginTop: 4 }} />
               </Card>
               {NextPay}
-              <Card i={5} pad={4} style={[lift, { paddingHorizontal: 16 }]}>
-                {!wallets.length && <Row icon="card" title="Add a wallet" sub="Bank, e-bank or cash" onPress={() => router.push('/wallet/choose')} />}
-                <Row icon="calendar" title="Add your bills" sub="Set them aside on payday" onPress={() => router.push('/bill')} />
-                <Row icon="target" title="Start a goal" sub="For one wallet or all wallets" last onPress={() => router.push('/goal/new')} />
-              </Card>
+              {!wallets.length && <Card i={5} pad={4} style={[lift, { paddingHorizontal: 16 }]}><Row icon="card" title="Add a wallet" sub="Bank, e-bank or cash" last chevron onPress={() => router.push('/wallet/choose')} /></Card>}
+              {Bills}
+              {Goals}
             </>
           ) : (
             <>
@@ -199,13 +229,8 @@ export default function Home() {
                   ))}
                 </View>
               </Card>
-              <Section i={5} title={due.length ? 'Due before payday' : 'Bills'} action={due.length ? 'See all' : undefined} onAction={() => router.navigate('/plan')}>
-                <Card pad={4} style={[lift, { paddingHorizontal: 16 }]}>
-                  {due.length ? due.map((b, i) => <BillRow key={b.bill.id} bill={b.bill} date={b.date} last={i === due.length - 1} money={money} />)
-                    : <Row icon="checkCircle" title={bills.length ? 'All bills are paid' : 'Add your bills'} sub={bills.length ? 'Nothing else is due before payday' : 'Set them aside on payday'} last onPress={bills.length ? undefined : () => router.push('/bill')} />}
-                </Card>
-              </Section>
-              {!goals.length && <Card pad={4} i={6} style={[lift, { paddingHorizontal: 16 }]}><Row icon="target" title="Start a goal" sub="For one wallet or all wallets" last chevron onPress={() => router.push('/goal/new')} /></Card>}
+              {Bills}
+              {Goals}
             </>
           )}
         </View>

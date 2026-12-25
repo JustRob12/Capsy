@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, billsIn, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextPay, nextPays, partOfPay, paydayEntries, periodFor, reschedule, summarize, totals } from './budget';
+import { balance, billsIn, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextDues, nextPay, nextPays, partOfPay, paydayEntries, periodFor, reschedule, summarize, totals } from './budget';
 import type { Entry } from './types';
 import { addDays, dayKey, fromKey } from './dates';
 import { peso, showTyped, typeKey } from './money';
@@ -12,6 +12,23 @@ import { upgrade } from './upgrade';
 
 const now = new Date(2026, 11, 22, 9, 41);
 const rule = { schedule: 'twice' as const, payDays: [15, 30], fridayBefore: false };
+
+describe('bills due soon', () => {
+  const bill = (dueDay: number, more = {}) => ({ id: `b${dueDay}`, name: 'Bill', icon: 'bolt', amount: 100, dueDay, walletId: '', paid: [] as string[], ...more });
+  const p = periodFor(now, rule);
+  const days = (list: ReturnType<typeof dueSoon>) => list.map((x) => dayKey(x.date));
+  it('starts 3 days before the due date, not 4', () => {
+    expect(days(dueSoon([bill(26), bill(25), bill(22)], p, now))).toEqual(['2026-12-22', '2026-12-25']);
+  });
+  it('looks past the cutoff, keeps late bills and drops paid ones', () => {
+    expect(days(dueSoon([bill(1)], periodFor(new Date(2026, 11, 29), rule), new Date(2026, 11, 29)))).toEqual(['2027-01-01']);
+    expect(days(dueSoon([bill(20), bill(24, { paid: ['2026-12-24'] })], p, now))).toEqual(['2026-12-20']);
+  });
+  it('skips paid months and months before the bill was added', () => {
+    expect(nextDues(bill(24, { paid: ['2026-12-24'] }), now, 2).map(dayKey)).toEqual(['2027-01-24', '2027-02-24']);
+    expect(nextDues(bill(24, { from: '2027-01-01' }), now, 1).map(dayKey)).toEqual(['2027-01-24']);
+  });
+});
 
 describe('wallet QR codes', () => {
   const tlv = (id: string, v: string) => `${id}${String(v.length).padStart(2, '0')}${v}`;

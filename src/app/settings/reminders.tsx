@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { confirm } from '@/components/overlays';
+import { turnOnNotifications } from '@/components/turn-on';
 import { Card, enter, IconTile, Row, s, Screen, T, Toggle } from '@/components/ui';
 import { clock, longDate } from '@/domain/dates';
 import type { Settings } from '@/domain/types';
-import { withoutLocking } from '@/services/lock';
-import { allowNotifications, planReminders } from '@/services/reminders';
+import { planReminders } from '@/services/reminders';
 import { stopTrips } from '@/services/trips';
 import { useNow, useStore } from '@/store';
 import { useColors } from '@/theme';
@@ -17,8 +16,7 @@ export default function Reminders() {
   const now = useNow();
   const change = async (key: keyof Settings['reminders'], v: boolean) => {
     set({ reminders: { ...st.reminders, [key]: v } });
-    if (!v || (await withoutLocking(allowNotifications))) return;
-    if (await confirm({ type: 'confirm', icon: 'bell', title: 'Notifications are off', message: 'Allow notifications for Capsy in your phone settings to get this reminder.', yes: 'Open settings', no: 'Not now' })) Linking.openSettings();
+    if (v) await turnOnNotifications();
   };
   const trips = async (v: boolean) => {
     if (v) return router.push('/trips-intro');
@@ -27,7 +25,7 @@ export default function Reminders() {
   };
   const next = planReminders(now)[0];
   const list = [
-    { key: 'bills', icon: 'bolt', title: 'Bills due soon', sub: 'Two days before each bill' },
+    { key: 'bills', icon: 'bolt', title: 'Bills due soon', sub: '3 days before each bill, at 9:00' },
     { key: 'daily', icon: 'sun', title: 'Daily amount', sub: 'Every morning at 8:00' },
     { key: 'log', icon: 'pencil', title: 'Log your day', sub: 'Evenings, if nothing is logged' },
   ] as const;

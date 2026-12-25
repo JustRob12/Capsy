@@ -123,14 +123,24 @@ export const billsIn = (bills: Bill[], p: Period) =>
       return date ? [{ bill, date, paid: bill.paid.includes(dayKey(date)) }] : [];
     })
     .sort((a, b) => a.date.getTime() - b.date.getTime());
-/** The next unpaid due date of a bill, today or later. */
-export const nextDue = (b: Bill, now: Date) => {
+/** The next unpaid due dates of a bill, today or later. */
+export const nextDues = (b: Bill, now: Date, count: number) => {
   const today = startOfDay(now);
-  for (let m = 0; m < 14; m++) {
-    const d = dayInMonth(today.getFullYear(), today.getMonth() + m, b.dueDay);
-    if (d >= today && !b.paid.includes(dayKey(d))) return d;
-  }
-  return today;
+  return Array.from({ length: 14 }, (_, m) => dayInMonth(today.getFullYear(), today.getMonth() + m, b.dueDay))
+    .filter((d) => d >= today && !b.paid.includes(dayKey(d)) && !(b.from && dayKey(d) < b.from))
+    .slice(0, count);
+};
+export const nextDue = (b: Bill, now: Date) => nextDues(b, now, 1)[0] ?? startOfDay(now);
+
+/** How many days before its due date a bill sends a reminder. */
+export const REMIND_DAYS = 3;
+/** Bills to point out in the app: unpaid ones due within the reminder days, and late ones from this cutoff. */
+export const dueSoon = (bills: Bill[], p: Period, now: Date) => {
+  const today = startOfDay(now);
+  return [
+    ...billsIn(bills, p).filter((b) => !b.paid && b.date < today),
+    ...bills.flatMap((bill) => nextDues(bill, now, 1).map((date) => ({ bill, date }))).filter((b) => daysBetween(today, b.date) <= REMIND_DAYS),
+  ].map(({ bill, date }) => ({ bill, date })).sort((a, b) => a.date.getTime() - b.date.getTime());
 };
 
 export type Summary = ReturnType<typeof summarize>;
