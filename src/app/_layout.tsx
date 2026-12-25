@@ -50,7 +50,7 @@ export default function Root() {
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-        {['add', 'say', 'scan', 'transfer', 'bill', 'budgets', 'recap', 'trips-intro', 'passcode', 'wallet/choose', 'goal/new'].map((name) => <Stack.Screen key={name} name={name} options={up} />)}
+        {['add', 'say', 'scan', 'transfer', 'bill', 'budgets', 'budget/add', 'budget/new', 'payday', 'recap', 'trips-intro', 'passcode', 'wallet/choose', 'goal/new'].map((name) => <Stack.Screen key={name} name={name} options={up} />)}
       </Stack>
       <SheetHost />
       <Toast />

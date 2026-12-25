@@ -8,11 +8,12 @@ import { buzz, toast } from '@/components/overlays';
 import { Dots, PinPad } from '@/components/pin';
 import { cheer, Round, T, LightStatus } from '@/components/ui';
 import { setPasscode } from '@/services/lock';
-import { useStore } from '@/store';
+import { useStore, useStreak } from '@/store';
 import { alpha, useColors } from '@/theme';
 
 export default function Passcode() {
   const c = useColors();
+  const streak = useStreak();
   const inset = useSafeAreaInsets();
   const [first, setFirst] = useState('');
   const [code, setCode] = useState('');
@@ -42,7 +43,7 @@ export default function Passcode() {
       <LightStatus />
       <View style={{ paddingHorizontal: 16 }}><Round icon="close" label="Close" color="#FFFFFF" bg={alpha('#FFFFFF', 0.24)} onPress={() => router.back()} /></View>
       <View style={{ alignItems: 'center', gap: 18, marginTop: -50 }}>
-        <Kin size={130} onColor pose="hide" level={0.6} />
+        <Kin size={130} onColor pose="hide" count={streak.count} level={streak.level} />
         <Animated.View key={title} entering={FadeIn} exiting={FadeOut.duration(100)}><T t="headline" color="#FFFFFF" center>{title}</T></Animated.View>
         <Dots count={code.length} wrong={wrong} />
       </View>

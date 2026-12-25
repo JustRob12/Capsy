@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { buzz, confirm, toast } from '@/components/overlays';
 import { Card, cheer, IconTile, Press, Screen, s, T, Toggle } from '@/components/ui';
 import { Icon } from '@/components/icon';
-import { clock, MONTHS, relativeDay, WEEKDAYS } from '@/domain/dates';
+import { clock, MONTHS, relativeDay } from '@/domain/dates';
 import { exportEntries, pickBackup, saveBackup } from '@/services/backup';
 import { biometricName } from '@/services/lock';
 import { stopTrips } from '@/services/trips';
@@ -35,8 +35,7 @@ export default function Settings() {
   const [bio, setBio] = useState<string | null>(null);
   useEffect(() => { biometricName().then(setBio); }, []);
   const started = st.startedAt ? new Date(st.startedAt) : now;
-  const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
-  const pay = st.schedule === 'weekly' ? `Every ${WEEKDAYS[st.payDays[0]]}` : st.schedule === 'monthly' ? `Every ${nth(st.payDays[0])}` : st.payDays.join(' and ');
+  const pay = st.jobs.length > 1 ? `${st.jobs.length} jobs` : st.jobs.length ? st.jobs[0].name : 'None';
   const on = Object.values(st.reminders).filter(Boolean).length + (st.trips.on ? 1 : 0);
   const last = st.lastBackup ? new Date(st.lastBackup) : undefined;
   const { set } = useStore.getState();
@@ -81,7 +80,7 @@ export default function Settings() {
         </Press>
       </Card>
       <Card i={1} pad={2} style={box}>
-        <Item icon="calendar" bg={c.main} title="Paydays" value={pay} onPress={() => router.push('/settings/paydays')} />
+        <Item icon="calendar" bg={c.main} title="Jobs and paydays" value={pay} onPress={() => router.push('/settings/paydays')} />
         <Item icon="tag" bg={c.main} title="Budgets" value={String(Object.keys(st.budgets).length || 'None')} onPress={() => router.push('/budgets')} />
         <Item icon="globe" bg={c.main} title="Currency" value="PHP" last />
       </Card>

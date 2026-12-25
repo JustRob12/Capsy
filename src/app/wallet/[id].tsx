@@ -9,11 +9,11 @@ import { InputSheet } from '@/components/pickers';
 import { Sheet } from '@/components/sheet';
 import { Card, enter, Press, Round, Row, s, Screen, Section, T } from '@/components/ui';
 import { WalletCard } from '@/components/wallet-card';
-import { balance, inPeriod, periodFor } from '@/domain/budget';
+import { balance, inPeriod, mainJob, periodFor } from '@/domain/budget';
 import { categoryFor } from '@/domain/catalog';
 import { longDate } from '@/domain/dates';
 import { peso, toNumber } from '@/domain/money';
-import { snapshot, useNow, useStore } from '@/store';
+import { snapshot, useMoney, useNow, useStore } from '@/store';
 import { useColors } from '@/theme';
 
 function Action({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -25,11 +25,13 @@ export default function WalletDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { wallets, entries, settings } = useStore();
   const now = useNow();
+  const { hidden, money, toggle } = useMoney();
   const [sheet, setSheet] = useState<'fix' | 'more'>();
   const w = wallets.find((x) => x.id === id);
   if (!w) return <Screen title="Wallet"><T center c="slateDeep">This wallet was deleted.</T></Screen>;
   const have = balance(w, entries);
-  const p = periodFor(now, settings);
+  const p = periodFor(now, mainJob(settings));
+  const paidHere = settings.jobs.filter((j) => j.walletId === id);
   const mine = entries.filter((e) => e.walletId === id || e.toWalletId === id);
   const list = mine.filter((e) => inPeriod(e.date, p));
   const remove = async () => {
@@ -42,8 +44,8 @@ export default function WalletDetail() {
     setTimeout(() => { useStore.getState().removeWallet(id); toast(`${w.name} deleted`, () => useStore.getState().replace(before)); }, 350);
   };
   return (
-    <Screen title={w.name} right={<Round icon="more" label="More" onPress={() => setSheet('more')} />}>
-      <Animated.View entering={enter(0)}><WalletCard wallet={w} balance={have} /></Animated.View>
+    <Screen title={w.name} right={<View style={{ flexDirection: 'row', gap: 8 }}><Round icon={hidden ? 'eyeOff' : 'eye'} label={hidden ? 'Show amounts' : 'Hide amounts'} onPress={toggle} /><Round icon="more" label="More" onPress={() => setSheet('more')} /></View>}>
+      <Animated.View entering={enter(0)}><WalletCard wallet={w} balance={have} hidden={hidden} /></Animated.View>
       <Animated.View entering={enter(1)} style={{ flexDirection: 'row', justifyContent: 'space-evenly', paddingTop: 6 }}>
         {w.credit ? <Action icon="check" label="Pay card" onPress={() => router.push({ pathname: '/transfer', params: { to: id } })} /> : <Action icon="plus" label="Add money" onPress={() => router.push({ pathname: '/add', params: { kind: 'income', walletId: id } })} />}
         <Action icon="swap" label="Transfer" onPress={() => router.push({ pathname: '/transfer', params: { from: id } })} />
@@ -51,14 +53,14 @@ export default function WalletDetail() {
       </Animated.View>
       <Section i={2} title="This cutoff" action="See all" onAction={() => router.push({ pathname: '/history', params: { walletId: id } })}>
         <Card pad={4} style={{ paddingHorizontal: 16 }}>
-          {list.length ? list.map((e, i) => <EntryRow key={e.id} entry={e} walletId={id} sub={longDate(new Date(e.date))} note={e.kind === 'transfer' ? 'Transfer' : categoryFor(e.category).name} last={i === list.length - 1} />) : <Row icon="clock" title="Nothing yet" sub="Entries from this wallet show up here" last />}
+          {list.length ? list.map((e, i) => <EntryRow key={e.id} entry={e} walletId={id} money={money} sub={longDate(new Date(e.date))} note={e.kind === 'transfer' ? 'Transfer' : categoryFor(e.category).name} last={i === list.length - 1} />) : <Row icon="clock" title="Nothing yet" sub="Entries from this wallet show up here" last />}
         </Card>
       </Section>
       <InputSheet open={sheet === 'fix'} onClose={() => setSheet(undefined)} money title={w.credit ? 'How much do you owe?' : 'What is the real balance?'} sub="Capsy starts from this amount. Your daily amount stays the same." value={String(Math.abs(have))} action="Fix balance" onSave={(v) => { useStore.getState().updateWallet(id, { opening: w.opening + toNumber(v) * (w.credit ? -1 : 1) - have }); toast(`Balance is now ${peso(toNumber(v))}`); }} />
       <Sheet open={sheet === 'more'} onClose={() => setSheet(undefined)} title={w.name}>
         <View>
           <Row icon="pencil" title="Edit wallet" sub="Name, color and card digits" onPress={() => { setSheet(undefined); router.push({ pathname: '/wallet/new', params: { id } }); }} />
-          {!w.credit && <Row icon="briefcase" title="Pay goes here" sub={settings.payWalletId === id ? 'Your pay is added here' : 'Use this wallet on payday'} onPress={() => { useStore.getState().set({ payWalletId: id }); setSheet(undefined); toast(`Pay now goes to ${w.name}`); }}>{settings.payWalletId === id && <Icon name="check" size={18} color="#1F7A4D" />}</Row>}
+          {!w.credit && <Row icon="briefcase" title="Pay goes here" sub={paidHere.length ? `From ${paidHere.map((j) => j.name).join(' and ')}` : 'Choose it in Jobs and paydays'} onPress={() => { setSheet(undefined); router.push('/settings/paydays'); }}>{paidHere.length > 0 && <Icon name="check" size={18} color="#1F7A4D" />}</Row>}
           <Row icon="trash" title="Delete wallet" sub="You will be asked first" last onPress={remove} />
         </View>
       </Sheet>

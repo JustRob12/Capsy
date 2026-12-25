@@ -1,5 +1,6 @@
 export type WalletType = 'Bank' | 'E-bank' | 'Personal';
-export type CategoryId = 'food' | 'transport' | 'groceries' | 'fun' | 'bills' | 'health' | 'shopping' | 'other' | 'salary' | 'income' | 'savings';
+/** A built-in category, a ready-made budget, or a preset the person made. */
+export type CategoryId = 'food' | 'transport' | 'groceries' | 'fun' | 'bills' | 'health' | 'shopping' | 'other' | 'salary' | 'income' | 'savings' | (string & {});
 
 export type Wallet = {
   id: string;
@@ -19,13 +20,14 @@ export type Trip = { from: string; to: string; leftAt: string; arrivedAt: string
 
 export type Entry = {
   id: string;
-  kind: 'expense' | 'income' | 'transfer' | 'goal';
+  kind: 'expense' | 'income' | 'transfer';
   title: string;
   amount: number;
   category: CategoryId;
   walletId: string;
   toWalletId?: string;
-  goalId?: string;
+  /** The job this pay came from. */
+  jobId?: string;
   billId?: string;
   note?: string;
   trip?: Trip;
@@ -44,9 +46,36 @@ export type Bill = {
   /** Due dates before this day are ignored, so a new bill does not start out overdue. */
   from?: string;
 };
-export type Goal = { id: string; name: string; icon: string; target: number; each: number; walletId: string; photo?: string; createdAt: string };
+/** A goal has no money of its own. It follows the balance of one wallet, or of all of them. */
+export const ALL_WALLETS = 'all';
+export type Goal = { id: string; name: string; icon: string; target: number; walletId: string; photo?: string; createdAt: string };
 
 export type PaySchedule = 'twice' | 'monthly' | 'weekly';
+export type PayRule = {
+  schedule: PaySchedule;
+  /** Days of the month, or one weekday (0 to 6) for a weekly schedule. */
+  payDays: number[];
+  fridayBefore: boolean;
+  /** Single paydays that came on another day. */
+  moved?: { from: string; to: string }[];
+  /** The cutoff that was running when the schedule changed keeps its first day. */
+  kept?: { start: string; until: string };
+};
+export type Job = PayRule & {
+  id: string;
+  name: string;
+  /** First day at work, as a day key. Paydays before it are not counted. */
+  start?: string;
+  takeHome: number;
+  walletId?: string;
+  /** Spending resets on the payday of the main job. */
+  main?: boolean;
+  /** Paydays after this moment are added on their own. */
+  since: string;
+};
+export type Preset = { id: string; name: string; icon: string; amount: number; /** Deleted, but old entries still need its name. */ gone?: boolean };
+export type Best = { count: number; from: string; to: string };
+
 export type Look = 'light' | 'dark' | 'auto';
 export type ThemeName = 'Orange' | 'Ocean' | 'Leaf' | 'Berry' | 'Violet';
 
@@ -54,21 +83,26 @@ export type Settings = {
   onboarded: boolean;
   name: string;
   capsule: string;
-  schedule: PaySchedule;
-  /** Days of the month, or one weekday (0 to 6) for a weekly schedule. */
-  payDays: number[];
-  fridayBefore: boolean;
-  takeHome: number;
-  payWalletId?: string;
+  jobs: Job[];
   look: Look;
   theme: ThemeName;
   budgets: Partial<Record<CategoryId, number>>;
+  /** Presets the person made. */
+  presets: Preset[];
+  /** Money carried into a cutoff, by job and first day. */
   carried: Record<string, number>;
-  /** Paydays already handled, so pay and goal deposits are added once. */
+  /** Paydays already handled, by job and day, so pay is added once. */
   paydaysDone: string[];
   recapSeen?: string;
   lock: boolean;
   hideBalances: boolean;
+  /** Amounts on Home and Wallets are hidden right now. */
+  hidden: boolean;
+  /** Days with at least one action, oldest first. */
+  active: string[];
+  best?: Best;
+  /** The day the first-day message was shown. */
+  streakSeen?: string;
   reminders: { bills: boolean; daily: boolean; log: boolean; recap: boolean };
   trips: { on: boolean; km: number; muted: string[]; usual: Record<string, number> };
   startedAt?: string;

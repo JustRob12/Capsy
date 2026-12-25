@@ -10,13 +10,15 @@ const HANG = 'M116 226 C88 238 84 262 88 280';
 const UP = 'M116 214 C88 200 74 174 70 146';
 const WAVE = 'M116 220 C88 208 72 182 66 156';
 const HIPS = 'M116 226 C92 244 92 268 116 272';
+/** Low enough that no liquid shows at the bottom. */
+const EMPTY = -0.16;
 const FLIP = 'matrix(-1 0 0 1 400 0)';
 
 /**
- * Kin, the payday capsule. The level inside shows the money left (0 to 1) and the badge shows the day.
+ * Kin, the capsule. The level inside (0 to 1) and the number on the badge both show the streak.
  * Drawn on a 400 by 400 grid in layers, so each part can move without redrawing the others.
  */
-export function Kin({ size = 160, pose = 'wave', level = 0.5, day, onColor = false, still }: { size?: number; pose?: Pose; level?: number; day?: number | string; onColor?: boolean; still?: boolean }) {
+export function Kin({ size = 160, pose = 'wave', level = 0, count = 0, onColor = false, still }: { size?: number; pose?: Pose; level?: number; count?: number; onColor?: boolean; still?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduce = useReducedMotion() || still;
   const [joy, setJoy] = useState(false);
@@ -30,7 +32,7 @@ export function Kin({ size = 160, pose = 'wave', level = 0.5, day, onColor = fal
   const arm = useSharedValue(0);
   const blink = useSharedValue(1);
   const slosh = useSharedValue(0);
-  const fill = useSharedValue(0);
+  const fill = useSharedValue(EMPTY);
   const jump = useSharedValue(0);
   useEffect(() => {
     if (reduce) return;
@@ -41,7 +43,7 @@ export function Kin({ size = 160, pose = 'wave', level = 0.5, day, onColor = fal
     if (pose === 'wave' || pose === 'happy') arm.set(withDelay(500, withRepeat(withSequence(withRepeat(withTiming(1, { duration: 240, easing: ease }), 6, true), withDelay(2600, withTiming(0, { duration: 10 }))), -1)));
     return () => [bob, slosh, blink, arm].forEach((v) => { cancelAnimation(v); v.set(v === blink ? 1 : 0); });
   }, [pose, reduce, bob, slosh, blink, arm]);
-  useEffect(() => { fill.set(withDelay(250, withSpring(Math.max(0.04, Math.min(1, level)), { damping: 11, stiffness: 45, mass: 1.1 }))); }, [level, fill]);
+  useEffect(() => { fill.set(withDelay(250, withSpring(level > 0 ? Math.max(0.1, Math.min(1, level)) : EMPTY, { damping: 11, stiffness: 45, mass: 1.1 }))); }, [level, fill]);
 
   const whole = useAnimatedStyle(() => ({ transform: [{ translateY: (-bob.value * 7 - jump.value * 60) * k }, { scaleX: 1 - bob.value * 0.012 + jump.value * 0.02 }, { scaleY: 1 + bob.value * 0.014 }] }));
   const shade = useAnimatedStyle(() => ({ opacity: 1 - jump.value * 0.5, transform: [{ scale: 1 - bob.value * 0.05 - jump.value * 0.25 }] }));
@@ -137,8 +139,8 @@ export function Kin({ size = 160, pose = 'wave', level = 0.5, day, onColor = fal
             ) : (
               <Path d="M184 178 Q200 194 216 178" stroke="#232526" strokeWidth={5.5} {...line} />
             )}
-            <Ellipse cx={200} cy={268} rx={32} ry={32} fill="#FFFFFF" />
-            <SvgText x={200} y={281} fontSize={37} textAnchor="middle" fill="#EA5F00" fontFamily={TYPE.title.fontFamily} fontWeight="800">{String(day ?? '₱')}</SvgText>
+            <Ellipse cx={200} cy={268} rx={32} ry={32} fill={count ? '#FFFFFF' : '#EA5F00'} />
+            <SvgText x={200} y={count > 99 ? 278 : 281} fontSize={count > 99 ? 28 : 37} textAnchor="middle" fill={count ? '#EA5F00' : '#FFFFFF'} fontFamily={TYPE.title.fontFamily} fontWeight="800">{String(count)}</SvgText>
           </Svg>
         </View>
         {mood !== 'happy' && mood !== 'sleep' && (

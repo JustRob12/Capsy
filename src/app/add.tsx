@@ -8,7 +8,7 @@ import { Keypad } from '@/components/keypad';
 import { confirm, toast } from '@/components/overlays';
 import { DateSheet, InputSheet, WalletSheet } from '@/components/pickers';
 import { Button, buzz, Card, cheer, Chip, Empty, enter, Press, Round, s, Screen, Segmented, T } from '@/components/ui';
-import { CATEGORIES, categoryFor, type Category } from '@/domain/catalog';
+import { categoryFor, expenseCategories, type Category } from '@/domain/catalog';
 import { clock, dayKey, fromKey, relativeDay } from '@/domain/dates';
 import { peso, toNumber, typeKey } from '@/domain/money';
 import type { CategoryId, Trip } from '@/domain/types';
@@ -102,7 +102,7 @@ export default function Add() {
       ) : kind === 'expense' ? (
         <Animated.View entering={enter(2)} exiting={FadeOut.duration(120)} style={{ marginHorizontal: -16 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 3 }} keyboardShouldPersistTaps="handled">
-            {CATEGORIES.map((x) => <Pick key={x.id} cat={x} on={cat === x.id} width={(width - 20) / 4.25} left={settings.budgets[x.id] === undefined ? undefined : settings.budgets[x.id]! - (sum.byCategory[x.id] ?? 0) - (cat === x.id ? amount : 0)} onPress={() => setCat(x.id)} />)}
+            {expenseCategories(settings.budgets, editing?.category).map((x) => <Pick key={x.id} cat={x} on={cat === x.id} width={(width - 20) / 4.25} left={settings.budgets[x.id] === undefined ? undefined : settings.budgets[x.id]! - (sum.byCategory[x.id] ?? 0) - (cat === x.id ? amount : 0)} onPress={() => setCat(x.id)} />)}
           </ScrollView>
         </Animated.View>
       ) : null}

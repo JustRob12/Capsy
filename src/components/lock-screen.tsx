@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { biometricName, checkPasscode, provePhoneOwner, scanFace, useLock, waitLeft } from '@/services/lock';
-import { useNow, useStore } from '@/store';
+import { useStore, useStreak } from '@/store';
 import { useColors } from '@/theme';
 import { Kin } from './kin';
 import { confirm, dismiss, toast } from './overlays';
@@ -43,7 +43,7 @@ export function LockScreen() {
 function Unlock() {
   const c = useColors();
   const inset = useSafeAreaInsets();
-  const now = useNow();
+  const streak = useStreak();
   const [code, setCode] = useState('');
   const [wrong, setWrong] = useState(0);
   const [wait, setWait] = useState(0);
@@ -106,7 +106,7 @@ function Unlock() {
     <Animated.View exiting={SlideOutUp.duration(420)} accessibilityViewIsModal style={[StyleSheet.absoluteFill, { backgroundColor: c.main, paddingTop: inset.top + 8, paddingBottom: inset.bottom + 18, alignItems: 'center', justifyContent: 'space-between' }]}>
       <StatusBar style="light" />
       <View style={{ alignItems: 'center', gap: 16 }}>
-        <Kin size={118} onColor pose="hide" day={now.getDate()} level={0.6} />
+        <Kin size={118} onColor pose="hide" count={streak.count} level={streak.level} />
         <T t="headline" color="#FFFFFF" center>{waiting ? `Try again in ${wait} seconds` : 'Enter your passcode'}</T>
         <Dots count={code.length} wrong={wrong} />
       </View>

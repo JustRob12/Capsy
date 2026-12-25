@@ -1,22 +1,23 @@
-import { periodFor } from './budget';
+import { jobKey, periodFor } from './budget';
 import { addDays, dayKey } from './dates';
-import type { Bill, CategoryId, Data, Entry, Settings, Wallet } from './types';
+import { markDay } from './streak';
+import { ALL_WALLETS, type Bill, type CategoryId, type Data, type Entry, type Job, type Settings, type Wallet } from './types';
 
 export const defaultSettings: Settings = {
   onboarded: false,
   name: '',
   capsule: 'Kin',
-  schedule: 'twice',
-  payDays: [15, 30],
-  fridayBefore: true,
-  takeHome: 0,
+  jobs: [],
   look: 'light',
   theme: 'Orange',
   budgets: {},
+  presets: [],
   carried: {},
   paydaysDone: [],
   lock: false,
   hideBalances: false,
+  hidden: false,
+  active: [],
   reminders: { bills: true, daily: true, log: false, recap: true },
   trips: { on: false, km: 5, muted: [], usual: {} },
 };
@@ -28,12 +29,13 @@ export const sampleData = (now: Date): Data => {
     ...defaultSettings,
     onboarded: true,
     name: 'Mika',
-    takeHome: 28500,
-    payWalletId: 'w-bpi',
-    fridayBefore: false,
     budgets: { food: 4500, groceries: 3000, fun: 1990, transport: 1800 },
   };
-  const p = periodFor(now, settings);
+  const since = now.toISOString();
+  const job: Job = { id: 'j-studio', name: 'Brightleaf Studio', start: '2024-06-03', schedule: 'twice', payDays: [15, 30], fridayBefore: false, takeHome: 28500, walletId: 'w-bpi', main: true, since };
+  settings.jobs = [job, { id: 'j-cafe', name: 'Night Owl Café', start: '2026-03-07', schedule: 'monthly', payDays: [26], fridayBefore: false, takeHome: 4500, walletId: 'w-gcash', since }];
+  for (let i = 11; i >= 0; i--) Object.assign(settings, markDay(settings, addDays(now, -i)));
+  const p = periodFor(now, job);
   settings.startedAt = addDays(p.start, -90).toISOString();
   const at = (offset: number, h = 12, m = 0) => {
     const d = addDays(p.start, offset);
@@ -60,18 +62,16 @@ export const sampleData = (now: Date): Data => {
     e('Bus', 211, 'transport', 'w-gcash', at(late(0), 8, 10)),
     e('Songs', 299, 'fun', 'w-gcash', at(late(0), 20)),
     e('Rent', 7500, 'bills', 'w-bpi', at(late(1), 9), { billId: 'b-rent' }),
-    e('Salary', 28500, 'salary', 'w-bpi', at(0, 8), { kind: 'income' }),
-    e('Siargao trip', 2500, 'savings', 'w-bpi', at(0, 8), { kind: 'goal', goalId: 'g-siargao' }),
-    e('New laptop', 2500, 'savings', 'w-bpi', at(0, 8), { kind: 'goal', goalId: 'g-laptop' }),
+    e(job.name, job.takeHome, 'salary', 'w-bpi', at(0, 8), { kind: 'income', jobId: job.id }),
   ];
-  settings.paydaysDone.push(p.key);
+  settings.paydaysDone.push(jobKey(job, p.key));
 
   const past = [12300, 10500, 8800, 11900, 9900];
   const pastCats: [CategoryId, string, number][] = [['food', 'Food and coffee', 0.42], ['groceries', 'Groceries', 0.28], ['fun', 'Weekend', 0.17], ['transport', 'Fares', 0.13]];
   let q = p;
   past.forEach((total) => {
-    q = periodFor(addDays(q.start, -1), settings);
-    settings.paydaysDone.push(q.key);
+    q = periodFor(addDays(q.start, -1), job);
+    settings.paydaysDone.push(jobKey(job, q.key));
     let rest = total;
     pastCats.forEach(([cat, title, share], i) => {
       const amount = i === pastCats.length - 1 ? rest : Math.round(total * share);
@@ -83,19 +83,6 @@ export const sampleData = (now: Date): Data => {
       }
     });
   });
-  const goalStart = (id: string, name: string, before: number) => {
-    let g = p;
-    for (let i = 0; i < before; i++) {
-      g = periodFor(addDays(g.start, -1), settings);
-      const d = new Date(g.start);
-      d.setHours(8);
-      entries.push(e(name, 2500, 'savings', 'w-bpi', d.toISOString(), { kind: 'goal', goalId: id }));
-    }
-    return g.start.toISOString();
-  };
-  const siargao = goalStart('g-siargao', 'Siargao trip', 9);
-  const laptop = goalStart('g-laptop', 'New laptop', 6);
-
   const created = addDays(p.start, -160).getTime();
   let order = 0;
   const wallet = (id: string, provider: string, name: string, type: Wallet['type'], color: string, target: number, more: Partial<Wallet> = {}): Wallet => {
@@ -124,8 +111,9 @@ export const sampleData = (now: Date): Data => {
     entries,
     bills,
     goals: [
-      { id: 'g-siargao', name: 'Siargao trip', icon: 'plane', target: 40000, each: 2500, walletId: 'w-bpi', createdAt: siargao },
-      { id: 'g-laptop', name: 'New laptop', icon: 'laptop', target: 55000, each: 2500, walletId: 'w-bpi', createdAt: laptop },
+      { id: 'g-siargao', name: 'Siargao trip', icon: 'plane', target: 40000, walletId: 'w-bpi', createdAt: settings.startedAt! },
+      { id: 'g-laptop', name: 'New laptop', icon: 'laptop', target: 55000, walletId: 'w-mari', createdAt: settings.startedAt! },
+      { id: 'g-house', name: 'House fund', icon: 'home', target: 200000, walletId: ALL_WALLETS, createdAt: settings.startedAt! },
     ],
     settings,
   };

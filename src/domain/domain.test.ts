@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { balance, billsIn, forecast, paydayEntries, periodFor, summarize, totals } from './budget';
-import { dayKey } from './dates';
+import { balance, billsIn, forecast, goalBalance, mainJob, movePayday, moveRange, nextPay, nextPays, partOfPay, paydayEntries, periodFor, reschedule, summarize, totals } from './budget';
+import { addDays, dayKey, fromKey } from './dates';
 import { peso, showTyped, typeKey } from './money';
 import { joinRows, parseReceipt, parseSpoken, wordsToDigits, matchWallet } from './parse';
 import { sampleData } from './sample';
+import { markDay, streakOf } from './streak';
 import { step, type TripState } from './trips';
+import { upgrade } from './upgrade';
 
 const now = new Date(2026, 11, 22, 9, 41);
 const rule = { schedule: 'twice' as const, payDays: [15, 30], fridayBefore: false };
@@ -35,16 +37,18 @@ describe('the numbers on Home', () => {
   const data = sampleData(now);
   it('matches the design', () => {
     const s = summarize(data, now);
-    expect([s.income, s.bills, s.goals, s.spent, s.left, s.daysLeft, s.perDay]).toEqual([28500, 12210, 5000, 5050, 6240, 8, 780]);
+    expect([s.income, s.bills, s.spent, s.left, s.daysLeft, s.perDay]).toEqual([28500, 12210, 5050, 11240, 8, 1405]);
+    expect(data.goals.map((g) => goalBalance(g, data.wallets, data.entries))).toEqual([31450, 52000, 84120]);
+    expect(streakOf(data.settings, now)).toMatchObject({ count: 12, goal: 14, today: true });
   });
   it('matches the wallets in the design', () => {
     expect(data.wallets.map((w) => balance(w, data.entries))).toEqual([52000, 31450, 4860, 1930, -6120]);
     expect(totals(data.wallets, data.entries)).toEqual({ owned: 90240, owed: 6120, net: 84120 });
   });
   it('keeps the plan steady when a bill is paid', () => {
-    const { bill, date } = billsIn(data.bills, periodFor(now, data.settings))[2];
+    const { bill, date } = billsIn(data.bills, periodFor(now, mainJob(data.settings)))[2];
     const paid = { ...data, bills: data.bills.map((b) => (b === bill ? { ...b, paid: [...b.paid, dayKey(date)] } : b)), entries: [...data.entries, { id: 'x', kind: 'expense' as const, title: bill.name, amount: bill.amount, category: 'bills' as const, walletId: bill.walletId, billId: bill.id, date: now.toISOString() }] };
-    expect(summarize(paid, now).left).toBe(6240);
+    expect(summarize(paid, now).left).toBe(11240);
   });
   it('looks ahead 30 days', () => {
     const f = forecast(data, now);
@@ -53,17 +57,102 @@ describe('the numbers on Home', () => {
   });
 });
 
-describe('payday', () => {
-  it('adds pay and deposits once per payday', () => {
+describe('jobs and paydays', () => {
+  const data = sampleData(now);
+  const [studio, cafe] = data.settings.jobs;
+  it('adds the pay of each job once', () => {
     let i = 0;
-    const data = { ...sampleData(now) };
     const later = new Date(2026, 11, 31);
     const first = paydayEntries(data, later, () => `n${i++}`);
-    expect(first.done).toEqual(['2026-12-30']);
-    expect(first.entries.map((e) => e.amount)).toEqual([28500, 2500, 2500]);
+    expect(first.done).toEqual(['j-studio:2026-12-30', 'j-cafe:2026-12-26']);
+    expect(first.entries.map((e) => [e.title, e.amount, e.walletId])).toEqual([['Brightleaf Studio', 28500, 'w-bpi'], ['Night Owl Café', 4500, 'w-gcash']]);
     const after = { ...data, settings: { ...data.settings, paydaysDone: [...data.settings.paydaysDone, ...first.done] }, entries: [...data.entries, ...first.entries] };
     expect(paydayEntries(after, later, () => 'z').entries).toEqual([]);
+    // Only the pay from the other job is extra money in this cutoff.
+    expect(summarize(after, new Date(2026, 11, 27)).income).toBe(33000);
   });
+  it('lists the next payday of every job', () => expect(nextPays(data.settings, now).map((p) => [p.job.name, dayKey(p.date)])).toEqual([['Night Owl Café', '2026-12-26'], ['Brightleaf Studio', '2026-12-30']]));
+  it('does not count paydays before the first day at work', () => {
+    const start = '2027-01-10';
+    expect(dayKey(nextPay({ ...studio, start }, now))).toBe('2027-01-15');
+    expect(paydayEntries({ ...data, settings: { ...data.settings, jobs: [{ ...studio, start }] } }, new Date(2026, 11, 31), () => 'n').entries).toEqual([]);
+  });
+  it('moves one payday, and back', () => {
+    const moved = movePayday(studio, new Date(2026, 11, 29), false, now)!;
+    expect([dayKey(nextPay(moved, now)), dayKey(nextPay(moved, new Date(2026, 11, 29)))]).toEqual(['2026-12-29', '2027-01-15']);
+    expect(summarize({ ...data, settings: { ...data.settings, jobs: [moved, cafe] } }, now).perDay).toBe(1605);
+    const again = movePayday(moved, new Date(2026, 11, 28), false, now)!;
+    expect(again.moved).toEqual([{ from: '2026-12-30', to: '2026-12-28' }]);
+    expect(movePayday(again, new Date(2026, 11, 30), false, now)!.moved).toEqual([]);
+  });
+  it('moves every payday and keeps this cutoff', () => {
+    const moved = movePayday(studio, new Date(2026, 11, 29), true, now)!;
+    expect(moved.payDays).toEqual([15, 29]);
+    expect(periodFor(now, moved).key).toBe('2026-12-15');
+    expect(movePayday(studio, new Date(2027, 0, 15), true, now)).toBeNull();
+  });
+  it('keeps the first day of the cutoff for every schedule change', () => {
+    const rules = [{ schedule: 'twice' as const, payDays: [5, 20] }, { schedule: 'monthly' as const, payDays: [10] }, { schedule: 'weekly' as const, payDays: [2] }];
+    for (const r of rules)
+      for (const fridayBefore of [true, false]) {
+        const next = reschedule(studio, { ...r, fridayBefore }, now);
+        expect(periodFor(now, next).key).toBe('2026-12-15');
+        expect(nextPay(next, now) > now).toBe(true);
+        for (let i = 0; i < 400; i++) {
+          const d = addDays(new Date(2026, 11, 1), i);
+          const p = periodFor(d, next);
+          expect(d >= p.start && d <= p.end).toBe(true);
+        }
+      }
+  });
+  it('offers only days between the last payday and the one after next', () => {
+    const r = moveRange(studio, now, false);
+    expect([dayKey(r.from), dayKey(r.to)]).toEqual(['2026-12-22', '2027-01-14']);
+    expect(dayKey(moveRange(studio, new Date(2026, 11, 30), false).from)).toBe('2026-12-31');
+  });
+  it('plans only the rest of a cutoff joined partway', () => expect(partOfPay(studio, now)).toEqual({ key: 'j-studio:2026-12-15', amount: 15200 - 28500 }));
+});
+
+describe('streak', () => {
+  const none = { active: [], best: undefined };
+  const on = (keys: string[]) => keys.reduce((s, k) => ({ ...s, ...markDay(s, fromKey(k)) }), none as Parameters<typeof markDay>[0]);
+  it('starts at zero and counts a day once', () => {
+    expect(streakOf(none, now)).toMatchObject({ count: 0, level: 0, today: false });
+    expect(streakOf(on(['2026-12-22', '2026-12-22']), now)).toMatchObject({ count: 1, goal: 7, today: true });
+  });
+  it('waits until the day is over', () => expect(streakOf(on(['2026-12-20', '2026-12-21']), now)).toMatchObject({ count: 2, today: false }));
+  it('resets after a missed day and keeps the best', () => {
+    const s = on(['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+    const r = streakOf(s, now);
+    expect([r.count, r.level, dayKey(r.missed!)]).toEqual([0, 0, '2026-12-21']);
+    expect(streakOf({ ...s, ...markDay(s, now) }, now)).toMatchObject({ count: 1, best: { count: 4, from: '2026-12-17', to: '2026-12-20' } });
+  });
+  it('is full at 7 and then fills toward 14', () => {
+    const s = on(Array.from({ length: 8 }, (_, i) => dayKey(addDays(now, i - 7))));
+    expect(streakOf(s, now)).toMatchObject({ count: 8, goal: 14 });
+    expect(streakOf(s, addDays(now, -1))).toMatchObject({ count: 7, level: 1 });
+  });
+});
+
+describe('data from the first version', () => {
+  const { jobs: _, presets: _p, active: _a, hidden: _h, ...settings } = sampleData(now).settings;
+  const old = {
+    ...sampleData(now),
+    entries: [
+      { id: 'pay', kind: 'income', title: 'Salary', amount: 28500, category: 'salary', walletId: 'w-bpi', date: '2026-12-15T00:00:00.000Z' },
+      { id: 'put', kind: 'goal', title: 'Siargao trip', amount: 2500, category: 'savings', walletId: 'w-bpi', date: '2026-12-15T00:00:00.000Z' },
+    ],
+    settings: { ...settings, schedule: 'twice' as const, payDays: [15, 30], fridayBefore: true, takeHome: 28500, payWalletId: 'w-bpi', carried: { '2026-12-15': 100 }, paydaysDone: ['2026-12-15'] },
+  };
+  const data = upgrade(old);
+  it('turns the payday setup into a job and drops goal deposits', () => {
+    expect(data.settings.jobs).toMatchObject([{ id: 'job-1', takeHome: 28500, walletId: 'w-bpi', main: true }]);
+    expect(data.entries).toMatchObject([{ id: 'pay', jobId: 'job-1' }]);
+    expect(data.settings).toMatchObject({ carried: { 'job-1:2026-12-15': 100 }, paydaysDone: ['job-1:2026-12-15'], active: [], presets: [] });
+    expect('takeHome' in data.settings).toBe(false);
+    expect(summarize(data, now).income).toBe(28600);
+  });
+  it('leaves new data alone', () => expect(upgrade(data)).toEqual(data));
 });
 
 describe('money', () => {

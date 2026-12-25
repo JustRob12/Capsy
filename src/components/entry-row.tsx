@@ -10,25 +10,24 @@ import { confirm, toast } from './overlays';
 import { Sheet } from './sheet';
 import { Button, Row } from './ui';
 
-const iconFor = (e: Entry, bill?: string, goal?: string) =>
-  bill ?? goal ?? (e.kind === 'transfer' ? 'swap' : /coffee|cafe|milk ?tea/i.test(e.title) ? 'cup' : /grab|taxi|ride|car/i.test(e.title) && e.category === 'transport' ? 'car' : categoryFor(e.category).icon);
+const iconFor = (e: Entry, bill?: string) =>
+  bill ?? (e.kind === 'transfer' ? 'swap' : /coffee|cafe|milk ?tea/i.test(e.title) ? 'cup' : /grab|taxi|ride|car/i.test(e.title) && e.category === 'transport' ? 'car' : categoryFor(e.category).icon);
 
-export function EntryRow({ entry: e, note, sub, plain, last, walletId }: { entry: Entry; note?: string; sub?: string; plain?: boolean; last?: boolean; walletId?: string }) {
+export function EntryRow({ entry: e, note, sub, plain, last, walletId, money = peso }: { entry: Entry; note?: string; sub?: string; plain?: boolean; last?: boolean; walletId?: string; money?: (n: number, opts?: { sign?: boolean }) => string }) {
   const [open, setOpen] = useState(false);
   const wallets = useStore((s) => s.wallets);
   const bill = useStore((s) => s.bills.find((b) => b.id === e.billId));
-  const goal = useStore((s) => s.goals.find((g) => g.id === e.goalId));
   const wallet = wallets.find((w) => w.id === e.walletId)?.name ?? 'Deleted wallet';
   const to = wallets.find((w) => w.id === e.toWalletId)?.name;
   const came = e.kind === 'income' || (!!walletId && e.toWalletId === walletId);
-  const amount = plain ? peso(e.amount) : e.kind === 'transfer' && !walletId ? peso(e.amount) : peso(came ? e.amount : -e.amount, { sign: true });
-  const title = e.kind === 'goal' ? `To ${e.title}` : e.title;
-  const icon = iconFor(e, bill?.icon, goal?.icon);
+  const amount = plain || (e.kind === 'transfer' && !walletId) ? money(e.amount) : money(came ? e.amount : -e.amount, { sign: true });
+  const { title } = e;
+  const icon = iconFor(e, bill?.icon);
   const remove = async () => {
     setOpen(false);
     const yes = await confirm({
       title: e.kind === 'expense' ? 'Delete this expense?' : 'Delete this entry?',
-      message: `${title}, ${peso(e.amount)}, on ${longDate(new Date(e.date))}. The amount goes back to how ${wallet} was before.`,
+      message: `${title}, ${money(e.amount)}, on ${longDate(new Date(e.date))}. The amount goes back to how ${wallet} was before.`,
       yes: 'Delete', no: 'Keep it',
     });
     if (!yes) return;

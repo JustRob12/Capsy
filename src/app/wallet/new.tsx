@@ -64,7 +64,8 @@ export default function NewWallet() {
       return;
     }
     const id = st.addWallet({ ...fields, opening: value });
-    if (settings.onboarded && !settings.payWalletId && !credit) st.set({ payWalletId: id });
+    // A job without a wallet had nowhere to put its pay, so it gets the first one.
+    if (settings.onboarded && !credit && settings.jobs.some((j) => !j.walletId)) st.set({ jobs: settings.jobs.map((j) => ({ ...j, walletId: j.walletId ?? id })) });
     cheer();
     router.dismissTo(settings.onboarded ? '/wallets' : '/onboarding');
     if (settings.onboarded) toast(`${shownName} is added`);

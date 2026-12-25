@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { Icon } from '@/components/icon';
 import { Bar, Card, Empty, Round, Row, s, Screen, SOFT, T } from '@/components/ui';
-import { inPeriod, isEveryday, previousPeriod, type Period } from '@/domain/budget';
+import { inPeriod, isEveryday, mainJob, previousPeriod, type Period } from '@/domain/budget';
 import { categoryFor } from '@/domain/catalog';
 import { addDays, daysBetween, shortDate, startOfDay } from '@/domain/dates';
 import { peso, short } from '@/domain/money';
@@ -31,10 +31,11 @@ export default function Insights() {
   const data = useData();
   const now = useNow();
   const sum = useSummary();
+  const job = mainJob(data.settings);
   const spend = data.entries.filter(isEveryday);
   const spentIn = (p: Period) => spend.reduce((n, e) => (inPeriod(e.date, p) ? n + e.amount : n), 0);
   const list = [{ p: sum.period, value: sum.spent }];
-  for (let p = previousPeriod(sum.period, data.settings), i = 0; i < 5; i++, p = previousPeriod(p, data.settings)) {
+  for (let p = previousPeriod(sum.period, job), i = 0; i < 5; i++, p = previousPeriod(p, job)) {
     const value = spentIn(p);
     if (!value) break;
     list.unshift({ p, value });

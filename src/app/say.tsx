@@ -9,12 +9,12 @@ import { toast } from '@/components/overlays';
 import { WalletSheet } from '@/components/pickers';
 import { Sheet } from '@/components/sheet';
 import { bump, Button, Card, cheer, Chip, enter, Field, Press, Row, s, Screen, T } from '@/components/ui';
-import { CATEGORIES, categoryFor } from '@/domain/catalog';
+import { categoryFor, expenseCategories } from '@/domain/catalog';
 import { peso, showTyped, toNumber } from '@/domain/money';
 import { matchWallet, parseSpoken, type Spoken } from '@/domain/parse';
 import { withoutLocking } from '@/services/lock';
 import { usualWallet } from '@/services/responses';
-import { useNow, useStore, useSummary } from '@/store';
+import { useStore, useStreak } from '@/store';
 import { alpha, TYPE, useColors } from '@/theme';
 
 const WAVE = [0.12, 0.24, 0.42, 0.3, 0.6, 0.9, 0.54, 0.72, 0.4, 1, 0.66, 0.45, 0.84, 0.36, 0.6, 0.26, 0.42, 0.2, 0.1];
@@ -28,9 +28,9 @@ function Bar({ i, tall, volume, on }: { i: number; tall: number; volume: SharedV
 
 export default function Say() {
   const c = useColors();
-  const now = useNow();
-  const sum = useSummary();
+  const streak = useStreak();
   const wallets = useStore((x) => x.wallets);
+  const budgets = useStore((x) => x.settings.budgets);
   const [on, setOn] = useState(false);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
@@ -40,7 +40,9 @@ export default function Say() {
   const volume = useSharedValue(0.25);
   const ring = useSharedValue(1);
   const usual = usualWallet();
-  const found = parseSpoken(text).map((e, i) => ({ ...e, walletId: matchWallet(wallets, e.walletHint) ?? usual, i, ...edits[i] })).filter((e) => !e.gone);
+  // A budget the person added, such as Gym, wins over the built-in guess when its name is said.
+  const named = (e: Spoken) => Object.keys(budgets).map(categoryFor).find((x) => e.title.toLowerCase().includes(x.name.toLowerCase()))?.id;
+  const found = parseSpoken(text).map((e, i) => ({ ...e, category: named(e) ?? e.category, walletId: matchWallet(wallets, e.walletHint) ?? usual, i, ...edits[i] })).filter((e) => !e.gone);
   const current = found.find((e) => e.i === edit);
   const change = (patch: object) => edit !== undefined && setEdits({ ...edits, [edit]: { ...edits[edit], ...patch } });
 
@@ -91,7 +93,7 @@ export default function Say() {
       )}
       {!!problem && <Animated.View entering={enter(0)}><T t="sub" c="over" center>{problem}</T></Animated.View>}
       <View style={{ alignItems: 'center', marginTop: 'auto' }}>
-        <Kin size={112} pose="listen" day={now.getDate()} level={Math.max(0, sum.left) / Math.max(1, sum.income)} />
+        <Kin size={112} pose="listen" count={streak.count} level={streak.level} />
         <Press silent scale={0.88} onPress={toggle} accessibilityLabel={on ? 'Stop listening' : 'Start listening'} style={[s.center, { width: 84, height: 84 }]}>
           <Animated.View style={[{ position: 'absolute', width: 80, height: 80, borderRadius: 40, backgroundColor: alpha(c.main, 0.16) }, halo]} />
           <View style={[s.center, { width: 64, height: 64, borderRadius: 32, backgroundColor: c.main }]}><Icon name={on ? 'check' : 'mic'} size={27} color="#FFFFFF" /></View>
@@ -107,7 +109,7 @@ export default function Say() {
               <Field label="Amount" prefix="₱" keyboardType="decimal-pad" value={current.amount ? showTyped(String(current.amount)) : ''} onChangeText={(t) => change({ amount: toNumber(t) })} />
               <Row title="Paid from" right={wallets.find((w) => w.id === current.walletId)?.name} chevron last onPress={() => setPick(true)} />
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{CATEGORIES.map((x) => <Chip key={x.id} label={x.name} on={x.id === current.category} onPress={() => change({ category: x.id })} />)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{expenseCategories(budgets).map((x) => <Chip key={x.id} label={x.name} on={x.id === current.category} onPress={() => change({ category: x.id })} />)}</View>
             <View style={{ gap: 4 }}><Button label="Done" onPress={() => setEdit(undefined)} /><Button label="Remove it" kind="quiet" onPress={() => { change({ gone: true }); setEdit(undefined); }} /></View>
           </>
         )}

@@ -1,6 +1,6 @@
 import { TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { useNow } from '@/store';
+import { useStreak } from '@/store';
 import { TYPE, useColors } from '@/theme';
 import { Icon } from './icon';
 import { Kin } from './kin';
@@ -9,7 +9,7 @@ import { Card, Chip, layout, Press, s, T } from './ui';
 const NAMES = ['Kin', 'Pip', 'Mochi', 'Bean', 'Sunny', 'Tala', 'Peso', 'Bulan', 'Coco', 'Ube'];
 export function NameCapsule({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const c = useColors();
-  const now = useNow();
+  const streak = useStreak();
   const spin = useSharedValue(0);
   const a = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 360}deg` }] }));
   const shuffle = () => {
@@ -20,7 +20,7 @@ export function NameCapsule({ value, onChange }: { value: string; onChange: (v: 
   return (
     <>
       <View style={[s.center, { backgroundColor: c.tint, borderRadius: 26, paddingTop: 14, paddingBottom: 20 }]}>
-        <Kin size={214} day={now.getDate()} level={0.62} pose={value.trim() ? 'wave' : 'listen'} />
+        <Kin size={214} count={streak.count} level={streak.level} pose={value.trim() ? 'wave' : 'listen'} />
         <Animated.View layout={layout} style={{ backgroundColor: c.main, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, marginTop: 4 }}><T t="subStrong" color="#FFFFFF">{value.trim() || '?'}</T></Animated.View>
       </View>
       <Card pad={8} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 18 }}>

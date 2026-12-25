@@ -1,30 +1,78 @@
 import { addDays, dayInMonth, dayKey, daysBetween, fromKey, startOfDay } from './dates';
-import type { Bill, CategoryId, Data, Entry, Goal, Settings, Wallet } from './types';
+import { ALL_WALLETS, type Bill, type CategoryId, type Data, type Entry, type Goal, type Job, type PayRule, type Settings, type Wallet } from './types';
 
 export type Period = { key: string; start: Date; end: Date; days: number };
-type PayRule = Pick<Settings, 'schedule' | 'payDays' | 'fridayBefore'>;
 
 const beforeWeekend = (d: Date) => (d.getDay() === 6 ? addDays(d, -1) : d.getDay() === 0 ? addDays(d, -2) : d);
 
-/** Every payday that lands near the given day, oldest first. */
-export const paydaysAround = (day: Date, s: PayRule) => {
-  const found = new Map<string, Date>();
-  if (s.schedule === 'weekly') {
-    const back = (day.getDay() - (s.payDays[0] ?? 5) + 7) % 7;
-    for (let i = -2; i <= 6; i++) {
-      const d = addDays(day, -back + i * 7);
-      found.set(dayKey(d), d);
-    }
-  } else {
-    const days = s.payDays.length ? s.payDays : [30];
+/** Paydays near the given day with the day number that made them, oldest first. */
+const paydays = (day: Date, r: PayRule) => {
+  const found = new Map<string, { date: Date; n: number }>();
+  const add = (d: Date, n: number) => {
+    const move = r.moved?.find((m) => m.from === dayKey(d));
+    const date = move ? fromKey(move.to) : d;
+    const key = dayKey(date);
+    if (r.kept && key > r.kept.start && key <= r.kept.until) return;
+    found.set(key, { date, n });
+  };
+  if (r.schedule === 'weekly') {
+    const n = r.payDays[0] ?? 5;
+    const back = (day.getDay() - n + 7) % 7;
+    for (let i = -2; i <= 6; i++) add(addDays(day, -back + i * 7), n);
+  } else
     for (let m = -2; m <= 3; m++)
-      for (const n of days) {
+      for (const n of r.payDays.length ? r.payDays : [30]) {
         const d = dayInMonth(day.getFullYear(), day.getMonth() + m, n);
-        const paid = s.fridayBefore ? beforeWeekend(d) : d;
-        found.set(dayKey(paid), paid);
+        add(r.fridayBefore ? beforeWeekend(d) : d, n);
       }
+  if (r.kept && !found.has(r.kept.start)) found.set(r.kept.start, { date: fromKey(r.kept.start), n: 0 });
+  return [...found.values()].sort((a, b) => a.date.getTime() - b.date.getTime());
+};
+export const paydaysAround = (day: Date, r: PayRule) => paydays(day, r).map((p) => p.date);
+
+const NO_JOB: Job = { id: '', name: '', schedule: 'twice', payDays: [15, 30], fridayBefore: false, takeHome: 0, since: '' };
+/** The job whose payday resets spending. */
+export const mainJob = (s: Pick<Settings, 'jobs'>) => s.jobs.find((j) => j.main) ?? s.jobs[0] ?? NO_JOB;
+export const jobKey = (job: Pick<Job, 'id'>, day: string) => `${job.id}:${day}`;
+export const nextPay = (job: Job, now: Date) => {
+  const today = startOfDay(now);
+  const from = job.start && fromKey(job.start) > today ? fromKey(job.start) : addDays(today, 1);
+  return paydaysAround(from, job).find((d) => d >= from)!;
+};
+/** The next payday of every job, soonest first. */
+export const nextPays = (s: Pick<Settings, 'jobs'>, now: Date) => s.jobs.map((job) => ({ job, date: nextPay(job, now) })).sort((a, b) => a.date.getTime() - b.date.getTime());
+
+/** The days the next payday can move to: after the last one, and before the one that follows. */
+export const moveRange = (job: Job, now: Date, every: boolean) => {
+  const today = startOfDay(now);
+  const next = nextPay(job, now);
+  const after = paydaysAround(next, job).find((d) => d > next)!;
+  const paidToday = paydaysAround(today, job).some((d) => dayKey(d) === dayKey(today));
+  return { from: every || paidToday ? addDays(today, 1) : today, to: addDays(after, -1) };
+};
+/** A new schedule starts from the next payday, so the cutoff that is running stays as it is. */
+export const reschedule = (job: Job, rule: Pick<PayRule, 'schedule' | 'payDays' | 'fridayBefore'>, now: Date): Job => {
+  if (rule.schedule === job.schedule && rule.fridayBefore === job.fridayBefore && rule.payDays.join() === job.payDays.join()) return job;
+  return { ...job, ...rule, moved: [], kept: { start: periodFor(now, job).key, until: dayKey(now) }, since: now.toISOString() };
+};
+/** Moves the next payday to another day, once or for every payday. Null when that day is already a payday. */
+export const movePayday = (job: Job, date: Date, every: boolean, now: Date): Job | null => {
+  const next = paydays(now, job).find((p) => dayKey(p.date) === dayKey(nextPay(job, now)))!;
+  const key = dayKey(next.date);
+  const to = dayKey(date);
+  if (every) {
+    const day = job.schedule === 'weekly' ? date.getDay() : date.getDate();
+    if (job.schedule === 'twice' && job.payDays.some((n) => n !== next.n && n === day)) return null;
+    return reschedule(job, { ...job, payDays: job.schedule === 'twice' ? job.payDays.map((n) => (n === next.n ? day : n)).sort((a, b) => a - b) : [day] }, now);
   }
-  return [...found.values()].sort((a, b) => a.getTime() - b.getTime());
+  const from = job.moved?.find((m) => m.to === key)?.from ?? key;
+  const rest = (job.moved ?? []).filter((m) => m.from !== from).slice(-24);
+  return { ...job, moved: from === to ? rest : [...rest, { from, to }] };
+};
+/** When a cutoff is joined partway, only the rest of its pay is planned. */
+export const partOfPay = (job: Job, now: Date) => {
+  const p = periodFor(now, job);
+  return { key: jobKey(job, p.key), amount: Math.round((job.takeHome * (daysBetween(now, p.end) + 1)) / p.days) - job.takeHome };
 };
 
 /** The stretch from one payday up to the day before the next one. */
@@ -70,32 +118,20 @@ export const nextDue = (b: Bill, now: Date) => {
   return today;
 };
 
-export const saved = (g: Goal, entries: Entry[]) => entries.reduce((n, e) => (e.goalId === g.id ? n + e.amount : n), 0);
-export const paydaysLeft = (g: Goal, have: number) => (g.each > 0 ? Math.max(0, Math.ceil((g.target - have) / g.each)) : 0);
-export const goalDates = (g: Goal, have: number, now: Date, s: PayRule) => {
-  const dates: Date[] = [];
-  let p = periodFor(now, s);
-  for (let i = 0; i < Math.min(paydaysLeft(g, have), 240); i++) {
-    const d = nextPayday(p);
-    dates.push(d);
-    p = periodFor(d, s);
-  }
-  return dates;
-};
-
 export type Summary = ReturnType<typeof summarize>;
-export const summarize = (data: Data, now: Date, p = periodFor(now, data.settings)) => {
-  const { settings, entries, bills, goals } = data;
+export const summarize = (data: Data, now: Date, p = periodFor(now, mainJob(data.settings))) => {
+  const { settings, entries, bills } = data;
+  const job = mainJob(settings);
   const mine = entries.filter((e) => inPeriod(e.date, p));
-  const extra = mine.reduce((n, e) => (e.kind === 'income' && e.category !== 'salary' ? n + e.amount : n), 0);
-  const income = settings.takeHome + extra + (settings.carried[p.key] ?? 0);
+  const pay = job.takeHome;
+  // Pay from other jobs counts on the day it arrives.
+  const extra = mine.reduce((n, e) => (e.kind === 'income' && !(e.category === 'salary' && e.jobId === job.id) ? n + e.amount : n), 0);
+  const carried = settings.carried[jobKey(job, p.key)] ?? 0;
+  const income = pay + extra + carried;
   const billsTotal = billsIn(bills, p).reduce((n, b) => n + b.bill.amount, 0);
-  const deposited = mine.reduce((n, e) => (e.goalId ? n + e.amount : n), 0);
-  const planned = goals.reduce((n, g) => n + Math.min(g.each, Math.max(0, g.target - saved(g, entries))), 0);
-  const goalsTotal = Math.max(deposited, settings.paydaysDone.includes(p.key) ? 0 : planned);
   const everyday = mine.filter(isEveryday);
   const spent = everyday.reduce((n, e) => n + e.amount, 0);
-  const left = income - billsTotal - goalsTotal - spent;
+  const left = income - billsTotal - spent;
   const daysLeft = Math.min(p.days, Math.max(1, daysBetween(startOfDay(now), p.end) + 1));
   const byDay = Array.from({ length: p.days }, (_, i) => {
     const date = addDays(p.start, i);
@@ -105,7 +141,7 @@ export const summarize = (data: Data, now: Date, p = periodFor(now, data.setting
   });
   const byCategory: Partial<Record<CategoryId, number>> = {};
   for (const e of everyday) byCategory[e.category] = (byCategory[e.category] ?? 0) + e.amount;
-  return { period: p, income, bills: billsTotal, goals: goalsTotal, spent, left, daysLeft, perDay: Math.floor(Math.max(0, left) / daysLeft), byDay, byCategory };
+  return { period: p, pay, extra, carried, income, bills: billsTotal, spent, left, daysLeft, perDay: Math.floor(Math.max(0, left) / daysLeft), byDay, byCategory };
 };
 
 export const balance = (w: Wallet, entries: Entry[]) =>
@@ -125,6 +161,12 @@ export const totals = (wallets: Wallet[], entries: Entry[]) => {
   return { owned, owed, net: owned - owed };
 };
 
+export const goalBalance = (g: Pick<Goal, 'walletId'>, wallets: Wallet[], entries: Entry[]) => {
+  if (g.walletId === ALL_WALLETS) return totals(wallets, entries).net;
+  const w = wallets.find((x) => x.id === g.walletId);
+  return w ? balance(w, entries) : 0;
+};
+
 /** Money in the bank, e-bank and cash wallets for the coming days, from what is already planned. */
 export const forecast = (data: Data, now: Date, days = 30) => {
   const today = startOfDay(now);
@@ -136,18 +178,9 @@ export const forecast = (data: Data, now: Date, days = 30) => {
       const d = dayInMonth(today.getFullYear(), today.getMonth() + m, b.dueDay);
       if (d >= today && d <= last && !b.paid.includes(dayKey(d))) events.push({ date: d, title: b.name, icon: b.icon, amount: -b.amount });
     }
-  const left = new Map(data.goals.map((g) => [g.id, Math.max(0, g.target - saved(g, data.entries))]));
-  for (let p = periodFor(today, data.settings); nextPayday(p) <= last; p = periodFor(nextPayday(p), data.settings)) {
-    const date = nextPayday(p);
-    if (data.settings.takeHome) events.push({ date, title: 'Salary', icon: 'briefcase', amount: data.settings.takeHome });
-    let put = 0;
-    for (const g of data.goals) {
-      const n = Math.min(g.each, left.get(g.id) ?? 0);
-      left.set(g.id, (left.get(g.id) ?? 0) - n);
-      put += n;
-    }
-    if (put) events.push({ date, title: 'To goals', icon: 'target', amount: -put });
-  }
+  for (const job of data.settings.jobs)
+    for (let d = nextPay(job, now); d <= last; d = nextPay(job, d))
+      if (job.takeHome) events.push({ date: d, title: job.name, icon: 'briefcase', amount: job.takeHome });
   events.sort((a, b) => a.date.getTime() - b.date.getTime() || b.amount - a.amount);
   const points = Array.from({ length: days + 1 }, (_, i) => {
     const date = addDays(today, i);
@@ -158,26 +191,21 @@ export const forecast = (data: Data, now: Date, days = 30) => {
   return { points, events, lowest };
 };
 
-/** Adds pay and goal deposits for paydays that arrived since the last visit. */
+/** Adds the pay of every job for paydays that arrived since the last visit. */
 export const paydayEntries = (data: Data, now: Date, id: () => string) => {
-  const { settings } = data;
   const entries: Entry[] = [];
   const done: string[] = [];
-  if (!settings.startedAt) return { entries, done };
-  const began = startOfDay(new Date(settings.startedAt));
-  const list: Period[] = [];
-  for (let p = periodFor(now, settings); p.start > began && list.length < 60; p = previousPeriod(p, settings)) list.unshift(p);
-  for (const p of list) {
-    if (settings.paydaysDone.includes(p.key)) continue;
-    const date = new Date(fromKey(p.key).setHours(8)).toISOString();
-    if (settings.payWalletId && settings.takeHome)
-      entries.push({ id: id(), kind: 'income', title: 'Salary', amount: settings.takeHome, category: 'salary', walletId: settings.payWalletId, date });
-    for (const g of data.goals) {
-      if (startOfDay(new Date(g.createdAt)) > p.start) continue;
-      const amount = Math.min(g.each, g.target - saved(g, [...data.entries, ...entries]));
-      if (amount > 0) entries.push({ id: id(), kind: 'goal', title: g.name, amount, category: 'savings', walletId: g.walletId, goalId: g.id, date });
+  for (const job of data.settings.jobs) {
+    const began = startOfDay(new Date(job.since));
+    const list: Period[] = [];
+    for (let p = periodFor(now, job); p.start > began && list.length < 60; p = previousPeriod(p, job)) list.unshift(p);
+    for (const p of list) {
+      const key = jobKey(job, p.key);
+      if (data.settings.paydaysDone.includes(key)) continue;
+      done.push(key);
+      if (job.walletId && job.takeHome && !(job.start && p.key < job.start))
+        entries.push({ id: id(), kind: 'income', title: job.name, amount: job.takeHome, category: 'salary', walletId: job.walletId, jobId: job.id, date: new Date(fromKey(p.key).setHours(8)).toISOString() });
     }
-    done.push(p.key);
   }
   return { entries, done };
 };

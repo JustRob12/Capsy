@@ -4,8 +4,8 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { categoryFor } from '@/domain/catalog';
 import { dayKey } from '@/domain/dates';
-import { defaultSettings } from '@/domain/sample';
 import type { Data } from '@/domain/types';
+import { upgrade } from '@/domain/upgrade';
 import { snapshot, useStore } from '@/store';
 import { withoutLocking } from './lock';
 
@@ -47,11 +47,11 @@ export const exportEntries = () => send(`capsy-entries-${dayKey(new Date())}.csv
 export const readBackup = (text: string): Data => {
   const { app, data } = JSON.parse(text) as { app?: string; data?: Data };
   const lists = [data?.wallets, data?.entries, data?.bills, data?.goals];
-  const sound = data?.entries?.every((e) => typeof e.id === 'string' && Number.isFinite(e.amount) && !Number.isNaN(Date.parse(e.date))) && data.wallets?.every((w) => typeof w.id === 'string' && Number.isFinite(w.opening)) && data.bills?.every((b) => Array.isArray(b.paid) && Number.isFinite(b.amount)) && data.goals?.every((g) => Number.isFinite(g.target) && Number.isFinite(g.each));
+  const sound = data?.entries?.every((e) => typeof e.id === 'string' && Number.isFinite(e.amount) && !Number.isNaN(Date.parse(e.date))) && data.wallets?.every((w) => typeof w.id === 'string' && Number.isFinite(w.opening)) && data.bills?.every((b) => Array.isArray(b.paid) && Number.isFinite(b.amount)) && data.goals?.every((g) => Number.isFinite(g.target));
   if (app !== 'capsy' || !data?.settings || !lists.every(Array.isArray) || !sound) throw new Error('Not a Capsy backup');
-  const s = data.settings;
   // The passcode and location permission belong to the phone, not to the backup. Photos are not in it either.
-  return { wallets: data.wallets, entries: data.entries, bills: data.bills, goals: data.goals.map((g) => ({ ...g, photo: undefined })), settings: { ...defaultSettings, ...s, lock: false, onboarded: true, reminders: { ...defaultSettings.reminders, ...s.reminders }, trips: { ...defaultSettings.trips, ...s.trips, on: false } } };
+  const now = upgrade(data);
+  return { ...now, goals: now.goals.map((g) => ({ ...g, photo: undefined })), settings: { ...now.settings, lock: false, onboarded: true, trips: { ...now.settings.trips, on: false } } };
 };
 export const pickBackup = () =>
   withoutLocking(async () => {

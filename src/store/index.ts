@@ -1,9 +1,13 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import { paydayEntries, summarize } from '../domain/budget';
+import { mainJob, partOfPay, paydayEntries, periodFor, summarize } from '../domain/budget';
+import { setPresets } from '../domain/catalog';
 import { dayKey } from '../domain/dates';
-import { defaultSettings, emptyData, sampleData } from '../domain/sample';
-import type { Bill, Data, Entry, Goal, Settings, Wallet } from '../domain/types';
+import { peso } from '../domain/money';
+import { emptyData, sampleData } from '../domain/sample';
+import { markDay, streakOf } from '../domain/streak';
+import { ALL_WALLETS, type Bill, type Data, type Entry, type Goal, type Job, type Preset, type Settings, type Wallet } from '../domain/types';
+import { upgrade } from '../domain/upgrade';
 import { readAll, write, type Change } from './db';
 
 const LISTS = ['wallets', 'entries', 'bills', 'goals'] as const;
@@ -13,13 +17,14 @@ export const newId = () => `${Date.now().toString(36)}${Math.random().toString(3
 const newest = (a: Entry, b: Entry) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 
 const load = (): Data => {
-  const data = emptyData();
+  const saved = emptyData();
   for (const row of readAll()) {
-    if (row.kind === 'settings') {
-      const s = JSON.parse(row.json) as Settings;
-      data.settings = { ...defaultSettings, ...s, reminders: { ...defaultSettings.reminders, ...s.reminders }, trips: { ...defaultSettings.trips, ...s.trips } };
-    } else if ((LISTS as readonly string[]).includes(row.kind)) (data[row.kind as List] as unknown[]).push(JSON.parse(row.json));
+    if (row.kind === 'settings') saved.settings = JSON.parse(row.json) as Settings;
+    else if ((LISTS as readonly string[]).includes(row.kind)) (saved[row.kind as List] as unknown[]).push(JSON.parse(row.json));
   }
+  const data = upgrade(saved);
+  if (data.settings.hideBalances) data.settings.hidden = true;
+  setPresets(data.settings.presets);
   data.entries.sort(newest);
   data.wallets.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
   return data;
@@ -37,12 +42,28 @@ type Actions = {
   removeBill: (id: string) => void;
   payBill: (id: string, due: Date) => void;
   addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => string;
+  saveJob: (job: Job) => void;
+  removeJob: (id: string) => void;
+  savePreset: (p: Preset) => void;
+  removePreset: (id: string) => void;
   updateGoal: (id: string, patch: Partial<Goal>) => void;
   removeGoal: (id: string) => void;
   catchUp: (now?: Date) => void;
   replace: (data: Data) => void;
   useSample: () => void;
   clear: () => void;
+};
+
+const active = (s: Settings): Settings => ({ ...s, ...markDay(s, new Date()) });
+/** A main job whose pay for this cutoff was never recorded only counts for the days that are left. */
+const joined = (s: Settings, jobs: Job[], entries: Entry[]) => {
+  const job = mainJob({ jobs });
+  if (!job.id || job.id === mainJob(s).id) return s.carried;
+  const now = new Date();
+  const part = partOfPay(job, now);
+  const { start } = periodFor(now, job);
+  const paid = entries.some((e) => e.jobId === job.id && new Date(e.date) >= start);
+  return paid || part.key in s.carried ? s.carried : { ...s.carried, [part.key]: part.amount };
 };
 
 export const useStore = create<Data & Actions>()((set, get) => ({
@@ -67,13 +88,13 @@ export const useStore = create<Data & Actions>()((set, get) => ({
           return e.walletId === id ? [] : [e];
         }),
         bills: s.bills.map((b) => (b.walletId === id ? { ...b, walletId: other } : b)),
-        goals: s.goals.map((g) => (g.walletId === id ? { ...g, walletId: other } : g)),
-        settings: s.settings.payWalletId === id ? { ...s.settings, payWalletId: other || undefined } : s.settings,
+        goals: s.goals.map((g) => (g.walletId === id ? { ...g, walletId: ALL_WALLETS } : g)),
+        settings: { ...s.settings, jobs: s.settings.jobs.map((j) => (j.walletId === id ? { ...j, walletId: other || undefined } : j)) },
       };
     }),
   addEntries: (list) => {
     const made = list.map((e) => ({ ...e, id: newId(), date: e.date ?? new Date().toISOString() }));
-    set((s) => ({ entries: [...made, ...s.entries].sort(newest) }));
+    set((s) => ({ entries: [...made, ...s.entries].sort(newest), settings: active(s.settings) }));
     return made.map((e) => e.id);
   },
   updateEntry: (id, patch) => set((s) => ({ entries: s.entries.map((e) => (e.id === id ? { ...e, ...patch } : e)).sort(newest) })),
@@ -100,12 +121,31 @@ export const useStore = create<Data & Actions>()((set, get) => ({
   },
   addGoal: (g) => {
     const id = newId();
-    set((s) => ({ goals: [...s.goals, { ...g, id, createdAt: new Date().toISOString() }] }));
+    set((s) => ({ goals: [...s.goals, { ...g, id, createdAt: new Date().toISOString() }], settings: active(s.settings) }));
     return id;
   },
   updateGoal: (id, patch) => set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) })),
-  // Deposits are dropped with the goal, which puts the money back in the wallet it came from.
-  removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), entries: s.entries.filter((e) => e.goalId !== id) })),
+  removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
+  saveJob: (job) =>
+    set(({ settings: s, entries }) => {
+      const known = s.jobs.some((j) => j.id === job.id);
+      const main = job.main || !s.jobs.some((j) => j.main && j.id !== job.id);
+      const list = known ? s.jobs.map((j) => (j.id === job.id ? job : j)) : [...s.jobs, job];
+      const jobs = list.map((j) => ({ ...j, main: j.id === job.id ? main : j.main && !main }));
+      return { settings: { ...s, jobs, carried: joined(s, jobs, entries) } };
+    }),
+  removeJob: (id) =>
+    set(({ settings: s, entries }) => {
+      const left = s.jobs.filter((j) => j.id !== id);
+      const jobs = left.map((j, i) => ({ ...j, main: left.some((x) => x.main) ? j.main : i === 0 }));
+      return { settings: { ...s, jobs, carried: joined(s, jobs, entries) } };
+    }),
+  savePreset: (p) => set(({ settings: s }) => ({ settings: { ...s, presets: s.presets.some((x) => x.id === p.id) ? s.presets.map((x) => (x.id === p.id ? p : x)) : [...s.presets, p] } })),
+  removePreset: (id) =>
+    set(({ settings: s }) => {
+      const { [id]: _, ...budgets } = s.budgets;
+      return { settings: { ...s, budgets, presets: s.presets.map((p) => (p.id === id ? { ...p, gone: true } : p)) } };
+    }),
   catchUp: (now = new Date()) => {
     const s = get();
     if (!s.settings.onboarded) return;
@@ -124,6 +164,7 @@ export const useStore = create<Data & Actions>()((set, get) => ({
 // Only what changed is written, so saving stays fast as the history grows.
 useStore.subscribe((s, before) => {
   const changes: Change[] = [];
+  if (s.settings.presets !== before.settings.presets) setPresets(s.settings.presets);
   if (s.settings !== before.settings) changes.push({ kind: 'settings', id: 'main', json: JSON.stringify(s.settings) });
   for (const kind of LISTS) {
     if (s[kind] === before[kind]) continue;
@@ -174,4 +215,16 @@ export const useSummary = () => {
   const data = useData();
   const now = useNow();
   return useMemo(() => summarize(data, now), [data, now]);
+};
+export const useStreak = () => {
+  const settings = useStore((s) => s.settings);
+  const now = useNow();
+  return useMemo(() => streakOf(settings, now), [settings, now]);
+};
+
+const HIDDEN = '₱••••';
+/** Amounts for the screens where the eye button can hide them. */
+export const useMoney = () => {
+  const hidden = useStore((s) => s.settings.hidden);
+  return { hidden, money: (n: number, opts?: { sign?: boolean }) => (hidden ? HIDDEN : peso(n, opts)), toggle: () => useStore.getState().set({ hidden: !hidden }) };
 };

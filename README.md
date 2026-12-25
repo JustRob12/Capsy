@@ -1,6 +1,6 @@
 # Capsy
 
-A payday budget app for Android and iPhone. It sets aside your bills and savings, then shows what is safe to spend each day. Everything is saved on the phone, in an encrypted database. There is no server and no bank connection, so balances are typed by hand.
+A payday budget app for Android and iPhone. It sets aside your bills, then shows what is safe to spend each day. Everything is saved on the phone, in an encrypted database. There is no server and no bank connection, so balances are typed by hand.
 
 ## Run it
 

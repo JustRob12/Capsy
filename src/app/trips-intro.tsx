@@ -8,10 +8,12 @@ import { TripMap } from '@/components/trip-map';
 import { Button, cheer, enter, Row, s, Screen, T } from '@/components/ui';
 import { withoutLocking } from '@/services/lock';
 import { startTrips } from '@/services/trips';
+import { useStreak } from '@/store';
 import { useColors } from '@/theme';
 
 export default function TripsIntro() {
   const c = useColors();
+  const streak = useStreak();
   const [busy, setBusy] = useState(false);
   const start = async () => {
     setBusy(true);
@@ -30,7 +32,7 @@ export default function TripsIntro() {
       <View>
         <TripMap />
         <Animated.View entering={SlideInDown.delay(1500).springify().damping(15)} style={[s.row, { marginTop: -38, marginHorizontal: 18, padding: 14, borderRadius: 24, backgroundColor: c.card, boxShadow: '0 8px 24px rgba(26,28,30,0.14)' }]}>
-          <View style={[s.center, { width: 44, height: 44, borderRadius: 13, backgroundColor: c.main }]}><Kin size={42} onColor still level={0.5} /></View>
+          <View style={[s.center, { width: 44, height: 44, borderRadius: 13, backgroundColor: c.main }]}><Kin size={42} onColor still count={streak.count} level={streak.level} /></View>
           <View style={{ flex: 1 }}><View style={s.between}><T t="subStrong">How much was the fare?</T><T t="foot" c="slateDeep">now</T></View><T t="sub">You went from Makati to Quezon City.</T></View>
         </Animated.View>
       </View>

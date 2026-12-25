@@ -9,7 +9,7 @@ import { balance, totals } from '@/domain/budget';
 import { dayInMonth, shortDate, startOfDay } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import type { Wallet, WalletType } from '@/domain/types';
-import { useNow, useStore } from '@/store';
+import { useMoney, useNow, useStore } from '@/store';
 import { useColors } from '@/theme';
 
 function Slide({ i, x, step, width, children }: { i: number; x: SharedValue<number>; step: number; width: number; children: React.ReactNode }) {
@@ -31,10 +31,10 @@ function Dot({ i, x, step }: { i: number; x: SharedValue<number>; step: number }
 export default function Wallets() {
   const c = useColors();
   const { width } = useWindowDimensions();
-  const { wallets, entries, settings } = useStore();
+  const { wallets, entries } = useStore();
+  const { hidden, money, toggle } = useMoney();
   const now = useNow();
   const [type, setType] = useState<WalletType | 'All'>('All');
-  const [hidden, setHidden] = useState(settings.hideBalances);
   const x = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => { x.set(e.contentOffset.x); });
   const card = Math.min(width - 72, 340);
@@ -53,11 +53,11 @@ export default function Wallets() {
     return `${w.provider}${w.last4 ? ` •••• ${w.last4}` : ''}${due}`;
   };
   return (
-    <Screen tab title="Wallets" right={<Round icon="swap" label="Transfer between wallets" onPress={() => router.push('/transfer')} />}>
+    <Screen tab title="Wallets" right={<><Round icon={hidden ? 'eyeOff' : 'eye'} label={hidden ? 'Show amounts' : 'Hide amounts'} onPress={toggle} /><Round icon="swap" label="Transfer between wallets" onPress={() => router.push('/transfer')} /></>}>
       <Animated.View entering={enter(0)} style={{ paddingHorizontal: 4 }}>
         <T t="subStrong" c="slateDeep">{type === 'All' ? (t.owed ? 'Yours after debt' : 'Across your wallets') : type === 'Personal' ? 'In personal wallets' : `In your ${type.toLowerCase()}s`}</T>
-        <Press silent={!settings.hideBalances} disabled={!settings.hideBalances} onPress={() => setHidden(!hidden)}><Rolling value={peso(t.net)} hidden={hidden} fit={width - 50} /></Press>
-        <T t="sub" c="slateDeep">{hidden ? 'Tap the amount to show it' : type !== 'All' ? `${shown.length} of your ${wallets.length} wallets` : t.owed ? `${peso(t.owned)} across wallets, ${peso(t.owed)} owed` : `${wallets.length} ${wallets.length === 1 ? 'wallet' : 'wallets'}`}</T>
+        <Rolling value={peso(t.net)} hidden={hidden} fit={width - 50} />
+        <T t="sub" c="slateDeep">{type !== 'All' ? `${shown.length} of your ${wallets.length} wallets` : t.owed ? `${money(t.owned)} across wallets, ${money(t.owed)} owed` : `${wallets.length} ${wallets.length === 1 ? 'wallet' : 'wallets'}`}</T>
       </Animated.View>
       <Animated.ScrollView entering={enter(1)} horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
         {(['All', 'Bank', 'E-bank', 'Personal'] as const).map((k) => <Chip key={k} label={k} on={type === k} onPress={() => setType(k)} />)}
@@ -75,7 +75,7 @@ export default function Wallets() {
           <Animated.View entering={enter(3)} style={{ gap: 8 }}>
             <View style={s.section}><T t="title">Your wallets</T><Press onPress={() => router.push('/wallet/choose')} hitSlop={10} style={[s.row, { gap: 5 }]}><Icon name="plus" size={16} color={c.deep} /><T t="subStrong" c="deep">Add</T></Press></View>
             <Card pad={4} style={{ paddingHorizontal: 16 }}>
-              {wallets.map((w, i) => <Row key={w.id} tile={<ProviderTile provider={w.provider} />} title={w.name} sub={sub(w)} right={hidden ? '••••' : peso(balance(w, entries))} last={i === wallets.length - 1} onPress={() => open(w)} />)}
+              {wallets.map((w, i) => <Row key={w.id} tile={<ProviderTile provider={w.provider} />} title={w.name} sub={sub(w)} right={money(balance(w, entries))} last={i === wallets.length - 1} onPress={() => open(w)} />)}
             </Card>
           </Animated.View>
         </>

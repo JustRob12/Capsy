@@ -6,6 +6,7 @@ import { confirm, toast } from '@/components/overlays';
 import { WalletSheet } from '@/components/pickers';
 import { Button, Card, cheer, Field, IconTile, Row, s, Screen, T } from '@/components/ui';
 import { BILL_ICONS } from '@/domain/catalog';
+import { mainJob } from '@/domain/budget';
 import { peso, showTyped, toNumber } from '@/domain/money';
 import { useStore } from '@/store';
 import { TYPE, useColors } from '@/theme';
@@ -21,7 +22,7 @@ export default function BillForm() {
   const [icon, setIcon] = useState(old?.icon);
   const [amount, setAmount] = useState(old ? String(old.amount) : '');
   const [day, setDay] = useState(old ? String(old.dueDay) : '');
-  const [walletId, setWallet] = useState(old?.walletId ?? settings.payWalletId ?? wallets[0]?.id);
+  const [walletId, setWallet] = useState(old?.walletId ?? mainJob(settings).walletId ?? wallets[0]?.id);
   const [pick, setPick] = useState(false);
   const shown = icon ?? GUESS.find(([r]) => r.test(name))?.[1] ?? 'bolt';
   const due = Number(day);

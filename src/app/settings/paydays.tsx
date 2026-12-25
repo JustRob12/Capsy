@@ -1,34 +1,37 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { toast } from '@/components/overlays';
-import { PaydayPicker, type Pay } from '@/components/payday-picker';
-import { WalletSheet } from '@/components/pickers';
-import { Button, Card, Row, Screen } from '@/components/ui';
-import { periodFor } from '@/domain/budget';
-import { useStore } from '@/store';
+import { View } from 'react-native';
+import { MainBadge, payDaysText } from '@/components/payday-picker';
+import { Button, Card, Empty, IconTile, Press, Row, s, Screen, T } from '@/components/ui';
+import { mainJob, nextPay } from '@/domain/budget';
+import { fromKey, longDate, monthYear } from '@/domain/dates';
+import { peso } from '@/domain/money';
+import { useNow, useStore } from '@/store';
 
 export default function Paydays() {
-  const { settings: st, wallets } = useStore();
-  const [pay, setPay] = useState<Pay>({ schedule: st.schedule, payDays: st.payDays, fridayBefore: st.fridayBefore, takeHome: st.takeHome });
-  const [walletId, setWallet] = useState(st.payWalletId);
-  const [pick, setPick] = useState(false);
-  const save = () => {
-    const now = periodFor(new Date(), pay);
-    const old = periodFor(new Date(), st);
-    // New dates start from the next payday, so pay for this cutoff is not added a second time.
-    useStore.getState().set({
-      ...pay,
-      payWalletId: walletId,
-      ...(now.key !== old.key && { startedAt: new Date().toISOString(), paydaysDone: [...st.paydaysDone, now.key] }),
-    });
-    router.back();
-    toast('Paydays saved');
-  };
+  const settings = useStore((x) => x.settings);
+  const now = useNow();
+  const { jobs } = settings;
+  const main = mainJob(settings);
+  const add = () => router.push('/settings/job');
+  if (!jobs.length) return <Screen title="Jobs and paydays"><Empty icon="briefcase" title="Where do you work?" text="Add a company, a client or your own business, and when it pays you." action="Add a job" onAction={add} /></Screen>;
   return (
-    <Screen title="Paydays" footer={<Button label="Save paydays" disabled={!pay.takeHome} onPress={save} />}>
-      <PaydayPicker value={pay} onChange={setPay} />
-      <Card pad={2} style={{ paddingHorizontal: 16 }}><Row icon="card" title="Pay goes to" sub={wallets.find((w) => w.id === walletId)?.name ?? 'Choose a wallet'} chevron last onPress={() => setPick(true)} /></Card>
-      <WalletSheet open={pick} onClose={() => setPick(false)} value={walletId} onPick={setWallet} title="Where does your pay go?" />
+    <Screen title="Jobs and paydays">
+      {jobs.map((job, i) => (
+        <Card key={job.id} i={i} pad={0}>
+          <Press scale={0.98} onPress={() => router.push({ pathname: '/settings/job', params: { id: job.id } })} accessibilityLabel={`Edit ${job.name}`} style={[s.row, { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }]}>
+            <IconTile name="briefcase" />
+            <View style={{ flex: 1 }}><T t="headline" numberOfLines={1}>{job.name}</T>{!!job.start && <T t="foot" c="slateDeep">Since {monthYear(fromKey(job.start))}</T>}</View>
+            {job.id === main.id && <MainBadge />}
+          </Press>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
+            <Row title="Next payday" right={longDate(nextPay(job, now))} chevron onPress={() => router.push({ pathname: '/payday', params: { job: job.id } })} />
+            <Row title="Paid on" right={payDaysText(job)} />
+            <Row title="Take-home pay" right={peso(job.takeHome)} last />
+          </View>
+        </Card>
+      ))}
+      <Button label="Add a job" kind="soft" onPress={add} />
+      <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>Your spending resets on your main job's payday. Pay from other jobs is added the day it arrives.</T>
     </Screen>
   );
 }

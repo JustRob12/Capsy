@@ -2,24 +2,28 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, useAnimatedStyle, useSharedValue, withDelay, withSpring, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { Kin } from '@/components/kin';
 import { NameCapsule } from '@/components/name-capsule';
 import { buzz, confirm, toast } from '@/components/overlays';
-import { PaydayPicker, type Pay } from '@/components/payday-picker';
+import { MainBadge, PaydayPicker, scheduleText } from '@/components/payday-picker';
+import { WheelSheet } from '@/components/pickers';
 import { Button, Card, cheer, enter, layout, Press, ProviderTile, Rolling, Round, Row, s, SOFT, T } from '@/components/ui';
-import { periodFor } from '@/domain/budget';
-import { daysBetween } from '@/domain/dates';
+import { jobKey, mainJob, partOfPay, periodFor } from '@/domain/budget';
+import { fromKey, fullDate } from '@/domain/dates';
 import { peso } from '@/domain/money';
+import type { Job, PaySchedule } from '@/domain/types';
 import { pickBackup } from '@/services/backup';
-import { useNow, useStore, useSummary } from '@/store';
+import { newId, useStore, useStreak, useSummary } from '@/store';
 import { alpha, TYPE, useColors } from '@/theme';
 
-const STEPS = ['intro', 'name', 'hello', 'capsule', 'payday', 'wallets', 'done'] as const;
+const STEPS = ['intro', 'name', 'hello', 'capsule', 'work', 'payday', 'jobs', 'wallets', 'done'] as const;
 type Step = (typeof STEPS)[number];
+
+const newJob = (schedule: PaySchedule): Job => ({ id: newId(), name: '', schedule, payDays: schedule === 'twice' ? [15, 30] : [30], fridayBefore: true, takeHome: 0, since: new Date().toISOString() });
 
 function Column({ i, fill, icon, height }: { i: number; fill: number; icon: IconName; height: number }) {
   const c = useColors();
@@ -36,7 +40,7 @@ function Column({ i, fill, icon, height }: { i: number; fill: number; icon: Icon
 export default function Onboarding() {
   const c = useColors();
   const inset = useSafeAreaInsets();
-  const now = useNow();
+  const streak = useStreak();
   const { height } = useWindowDimensions();
   const [at, setAt] = useState(0);
   const [forward, setForward] = useState(true);
@@ -44,7 +48,10 @@ export default function Onboarding() {
   const wallets = useStore((x) => x.wallets);
   const [name, setName] = useState(settings.name);
   const [capsule, setCapsule] = useState(settings.capsule);
-  const [pay, setPay] = useState<Pay>({ schedule: settings.schedule, payDays: settings.payDays, fridayBefore: settings.fridayBefore, takeHome: settings.takeHome });
+  // The job being typed. It joins the saved list once its paydays are set.
+  const [job, setJob] = useState<Job>(() => settings.jobs[0] ?? newJob('twice'));
+  const [pickStart, setPickStart] = useState(false);
+  const { jobs } = settings;
   const sum = useSummary();
   const step: Step = STEPS[at];
   const go = (n: number) => { setForward(n > at); setAt(n); };
@@ -57,16 +64,17 @@ export default function Onboarding() {
   const next = () => {
     if (step === 'name') save({ name: name.trim() });
     if (step === 'capsule') save({ capsule: capsule.trim() });
-    if (step === 'payday') save(pay);
+    if (step === 'payday') useStore.getState().saveJob({ ...job, name: job.name.trim() });
     if (step === 'wallets') {
       const st = useStore.getState();
       const main = st.wallets.find((w) => w.type === 'Bank' && !w.credit) ?? st.wallets.find((w) => !w.credit);
       // The balances just typed in already include this cutoff's pay.
-      const p = periodFor(new Date(), st.settings);
-      const left = daysBetween(new Date(), p.end) + 1;
+      const today = new Date();
+      const since = today.toISOString();
+      const list = st.settings.jobs.map((j) => ({ ...j, since, walletId: j.walletId ?? main?.id }));
       // Part of this cutoff is already over, so only the rest of its pay is planned.
-      const used = Math.round(st.settings.takeHome * (left / p.days)) - st.settings.takeHome;
-      save({ payWalletId: st.settings.payWalletId ?? main?.id, startedAt: new Date().toISOString(), paydaysDone: [p.key], carried: { [p.key]: used } });
+      const part = partOfPay(mainJob({ jobs: list }), today);
+      save({ jobs: list, startedAt: since, paydaysDone: list.map((j) => jobKey(j, periodFor(today, j).key)), carried: { [part.key]: part.amount } });
       cheer();
     }
     if (step === 'done') { save({ onboarded: true }); router.replace('/home'); return; }
@@ -85,10 +93,10 @@ export default function Onboarding() {
       await confirm({ type: 'confirm', icon: 'doc', title: 'This file cannot be restored', message: 'Choose the capsy-backup file you saved from Settings.', yes: 'OK', no: 'Close' });
     }
   };
-  const blocked = (step === 'name' && !name.trim()) || (step === 'capsule' && !capsule.trim()) || (step === 'payday' && !pay.takeHome) || (step === 'wallets' && !wallets.length);
-  const label = { intro: 'Get started', name: 'Continue', hello: 'Start setup', capsule: `Meet ${capsule.trim() || 'your capsule'}`, payday: 'Continue', wallets: 'Finish setup', done: 'Go to Home' }[step];
+  const blocked = (step === 'name' && !name.trim()) || (step === 'capsule' && !capsule.trim()) || (step === 'work' && !job.name.trim()) || (step === 'payday' && !job.takeHome) || (step === 'jobs' && !jobs.length) || (step === 'wallets' && !wallets.length);
+  const label = { intro: 'Get started', name: 'Continue', hello: 'Start setup', capsule: `Meet ${capsule.trim() || 'your capsule'}`, work: 'Continue', payday: 'Continue', jobs: 'Continue', wallets: 'Finish setup', done: 'Go to Home' }[step];
   const colored = step === 'intro' || step === 'hello' || step === 'done';
-  const count = { capsule: 1, payday: 2, wallets: 3 }[step as string];
+  const count = { capsule: 1, work: 2, payday: 2, jobs: 2, wallets: 3 }[step as string];
   const open = (href: string) => router.push(href as never);
   const has = (t: string) => wallets.some((w) => (t === 'credit' ? w.credit : t === 'Cash' ? w.type === 'Personal' : w.type === t && !w.credit));
 
@@ -100,11 +108,11 @@ export default function Onboarding() {
       <View style={{ flex: 1, justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {([['food', 0.4], ['home', 0.61], ['bus', 0.29], ['target', 0.79], ['gift', 0.5]] as const).map(([icon, fill], i) => <Column key={icon} i={i} icon={icon} fill={fill} height={tall} />)}
-          <Animated.View entering={ZoomIn.delay(900).springify().damping(11)} style={{ position: 'absolute', left: 0, right: 0, bottom: tall * 0.27, alignItems: 'center' }}><Kin size={tall * 0.33} onColor day={15} level={0.45} /></Animated.View>
+          <Animated.View entering={ZoomIn.delay(900).springify().damping(11)} style={{ position: 'absolute', left: 0, right: 0, bottom: tall * 0.27, alignItems: 'center' }}><Kin size={tall * 0.33} onColor count={7} level={0.45} /></Animated.View>
         </View>
         <View style={{ gap: 10, paddingVertical: 18 }}>
           <Animated.View entering={enter(5)}><T t="large" color="#FFFFFF">Make it to payday with money left</T></Animated.View>
-          <Animated.View entering={enter(7)}><T color="#FFFFFF">Capsy sets aside your bills and savings, then shows what is safe to spend each day.</T></Animated.View>
+          <Animated.View entering={enter(7)}><T color="#FFFFFF">Capsy sets aside your bills, then shows what is safe to spend each day.</T></Animated.View>
         </View>
       </View>
     );
@@ -122,17 +130,39 @@ export default function Onboarding() {
     body = (
       <>
         <View style={{ gap: 6 }}><T t="large" color="#FFFFFF" center>Hi {name.trim()}, welcome</T><T color="#FFFFFF" center>Good to have you at Capsy.</T></View>
-        <View style={s.center}><Kin size={230} onColor day={15} level={0.5} /></View>
+        <View style={s.center}><Kin size={230} onColor /></View>
         <Card style={{ gap: 2, paddingTop: 18, boxShadow: '0 6px 24px rgba(26,28,30,0.08)' }}>
           <T t="title">Three things to set up</T>
           <Row icon="heart" title="Name your capsule" sub="It keeps you company until payday" />
-          <Row icon="calendar" title="Set your payday" sub="So we know when money comes in" />
+          <Row icon="calendar" title="Add where you work" sub="And when each job pays you" />
           <Row icon="card" title="Add your wallets" sub="Bank, e-bank or personal" last />
         </Card>
       </>
     );
-  } else if (step === 'capsule') body = <>{head('Name your capsule', 'Think of it as a pet. It fills up on payday and empties as you spend.')}<NameCapsule value={capsule} onChange={setCapsule} /></>;
-  else if (step === 'payday') body = <>{head('When do you get paid?', 'Your spending resets on these days.')}<PaydayPicker value={pay} onChange={setPay} /></>;
+  } else if (step === 'capsule') body = <>{head('Name your capsule', 'Think of it as a pet. It starts empty and fills a little each day you use Capsy.')}<NameCapsule value={capsule} onChange={setCapsule} /></>;
+  else if (step === 'work') {
+    body = (
+      <>
+        {head('Where do you work?', 'A company, a client or your own business.')}
+        <View style={{ borderWidth: 2, borderColor: c.main, borderRadius: 24, backgroundColor: c.card, height: 72, justifyContent: 'center', paddingHorizontal: 20 }}>
+          <TextInput autoFocus accessibilityLabel="Where you work" value={job.name} onChangeText={(v) => setJob({ ...job, name: v })} maxLength={28} autoCapitalize="words" returnKeyType="done" placeholder="Company" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 60, lineHeight: undefined, paddingVertical: 0, fontSize: 24 }]} />
+        </View>
+        <Card pad={2} style={{ paddingHorizontal: 18 }}><Row title="When did you start?" right={job.start ? fullDate(fromKey(job.start)) : 'Choose'} rightColor={c.deep} last onPress={() => { Keyboard.dismiss(); setPickStart(true); }} /></Card>
+        <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>This stays on your phone.</T>
+      </>
+    );
+  } else if (step === 'payday') body = <>{head(`When does ${job.name.trim()} pay you?`, !jobs.length || mainJob(settings).id === job.id ? 'Your spending resets on these days.' : 'This pay is added on the day it arrives.')}<PaydayPicker value={job} onChange={(p) => setJob({ ...job, ...p })} /></>;
+  else if (step === 'jobs') {
+    const edit = (j: Job) => { setJob(j); go(STEPS.indexOf('work')); };
+    body = (
+      <>
+        {head('Any other jobs?', 'Add each one, even if it pays on different days.')}
+        {jobs.map((j, i) => <Card key={j.id} i={i} pad={4} style={{ paddingHorizontal: 16 }}><Row icon="briefcase" title={j.name} sub={`${scheduleText(j)}, ${peso(j.takeHome)}${j.schedule === 'twice' ? ' each' : ''}`} last onPress={() => edit(j)}>{mainJob(settings).id === j.id && <MainBadge />}</Row></Card>)}
+        <Press scale={0.98} onPress={() => edit(newJob('monthly'))} style={[s.row, { height: 58, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.slate, paddingHorizontal: 18 }]}><Icon name="plus" size={20} color={c.main} /><T t="headline" c="deep" style={{ flex: 1 }}>Add another job</T><T t="sub" c="slateDeep">Optional</T></Press>
+        <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>Your spending resets on your main job's payday. Pay from other jobs is added the day it arrives. Tap a job to change it.</T>
+      </>
+    );
+  }
   else if (step === 'wallets') {
     const tiles = [
       { key: 'Bank', label: 'Bank', icon: 'bank', go: '/wallet/choose?type=Bank' },
@@ -165,13 +195,13 @@ export default function Onboarding() {
     body = (
       <>
         <View style={{ gap: 6 }}><T t="large" color="#FFFFFF" center>You and {capsule} are ready</T><T color="#FFFFFF" center>{`Your first cutoff ends in ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}.`}</T></View>
-        <View style={s.center}><Kin size={250} onColor pose="happy" day={now.getDate()} level={1} /></View>
+        <View style={s.center}><Kin size={250} onColor pose="happy" count={streak.count} level={streak.level} /></View>
         <Card style={{ alignItems: 'center', gap: 4, paddingVertical: 20, boxShadow: '0 6px 24px rgba(26,28,30,0.08)' }}>
           <T t="subStrong" c="slateDeep">Safe to spend until payday</T>
           <Rolling value={peso(sum.left)} fit={290} />
           <T t="sub" c="slateDeep">{`${peso(sum.perDay)} a day for ${sum.daysLeft} ${sum.daysLeft === 1 ? 'day' : 'days'}`}</T>
         </Card>
-        <T c="slateDeep" center style={{ paddingHorizontal: 20 }}>Add bills and goals next, and {capsule} will set that money aside for you.</T>
+        <T c="slateDeep" center style={{ paddingHorizontal: 20 }}>Log something each day to fill up {capsule}. Add your bills next, and Capsy sets that money aside.</T>
       </>
     );
 
@@ -189,6 +219,7 @@ export default function Onboarding() {
         <Button label={label} kind={step === 'intro' ? 'white' : 'main'} disabled={blocked} onPress={next} />
         {step === 'intro' && <Press onPress={restore} style={[s.center, { height: 48 }]}><T t="headline" color="#FFFFFF">Restore a backup</T></Press>}
       </View>
+      <WheelSheet open={pickStart} onClose={() => setPickStart(false)} title="When did you start?" sub="Paydays before this date are not counted." value={job.start} onPick={(start) => setJob({ ...job, start })} />
     </KeyboardAvoidingView>
   );
 }

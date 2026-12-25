@@ -1,12 +1,24 @@
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
-import { WEEKDAYS } from '@/domain/dates';
-import type { PaySchedule } from '@/domain/types';
+import { nth, WEEKDAYS } from '@/domain/dates';
+import { showTyped, toNumber } from '@/domain/money';
+import type { Job, PayRule, PaySchedule } from '@/domain/types';
 import { useColors } from '@/theme';
 import { buzz, Card, Field, IconTile, layout, Press, Row, s, Segmented, T, Toggle } from './ui';
-import { showTyped, toNumber } from '@/domain/money';
 
-export type Pay = { schedule: PaySchedule; payDays: number[]; fridayBefore: boolean; takeHome: number };
+type Rule = Pick<PayRule, 'schedule' | 'payDays'>;
+export type Pay = Rule & Pick<Job, 'fridayBefore' | 'takeHome'>;
+
+export const OFTEN: Record<PaySchedule, string> = { twice: 'Twice a month', monthly: 'Monthly', weekly: 'Weekly' };
+/** "15 and 30", "26" or "Friday". */
+export const payDaysText = ({ schedule, payDays }: Rule) => (schedule === 'weekly' ? WEEKDAYS[payDays[0]] : payDays.join(' and '));
+/** "15 and 30", "Monthly on the 26th" or "Every Friday". */
+export const scheduleText = (r: Rule) => (r.schedule === 'weekly' ? `Every ${payDaysText(r)}` : r.schedule === 'monthly' ? `Monthly on the ${nth(r.payDays[0])}` : payDaysText(r));
+
+export function MainBadge() {
+  const c = useColors();
+  return <View style={{ borderRadius: 14, paddingHorizontal: 11, paddingVertical: 5, backgroundColor: c.tint }}><T t="footStrong" c="deep">Main job</T></View>;
+}
 
 function Day({ n, on, onPress }: { n: number; on: boolean; onPress: () => void }) {
   const c = useColors();
@@ -19,7 +31,8 @@ function Day({ n, on, onPress }: { n: number; on: boolean; onPress: () => void }
   );
 }
 
-export function PaydayPicker({ value: v, onChange }: { value: Pay; onChange: (p: Pay) => void }) {
+/** How often and on which days. */
+export function SchedulePicker({ value: v, onChange }: { value: Rule; onChange: (r: Rule) => void }) {
   const pick = (n: number) => {
     if (v.schedule !== 'twice') return onChange({ ...v, payDays: [n] });
     if (v.payDays.includes(n)) return v.payDays.length > 1 ? onChange({ ...v, payDays: v.payDays.filter((d) => d !== n) }) : buzz();
@@ -27,14 +40,22 @@ export function PaydayPicker({ value: v, onChange }: { value: Pay; onChange: (p:
   };
   return (
     <>
-      <Segmented<PaySchedule> items={[{ value: 'twice', label: 'Twice a month' }, { value: 'monthly', label: 'Monthly' }, { value: 'weekly', label: 'Weekly' }]} value={v.schedule} onChange={(schedule) => onChange({ ...v, schedule, payDays: schedule === 'twice' ? [15, 30] : schedule === 'monthly' ? [30] : [5] })} />
+      <Segmented<PaySchedule> items={(['twice', 'monthly', 'weekly'] as const).map((value) => ({ value, label: OFTEN[value] }))} value={v.schedule} onChange={(schedule) => onChange({ schedule, payDays: schedule === 'twice' ? [15, 30] : schedule === 'monthly' ? [30] : [5] })} />
       <Card pad={12}>
         {v.schedule === 'weekly' ? (
-          WEEKDAYS.map((d, i) => <Row key={d} title={d} last={i === 6} onPress={() => pick(i)}>{v.payDays[0] === i && <Animated.View entering={undefined}><IconTile name="check" size={28} /></Animated.View>}</Row>)
+          WEEKDAYS.map((d, i) => <Row key={d} title={d} last={i === 6} onPress={() => pick(i)}>{v.payDays[0] === i && <IconTile name="check" size={28} />}</Row>)
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{Array.from({ length: 31 }, (_, i) => <Day key={i} n={i + 1} on={v.payDays.includes(i + 1)} onPress={() => pick(i + 1)} />)}</View>
         )}
       </Card>
+    </>
+  );
+}
+
+export function PaydayPicker({ value: v, onChange }: { value: Pay; onChange: (p: Pay) => void }) {
+  return (
+    <>
+      <SchedulePicker value={v} onChange={(r) => onChange({ ...v, ...r })} />
       <Card pad={4} style={{ paddingHorizontal: 16 }}>
         <View style={s.row}>
           <IconTile name="peso" />

@@ -4,12 +4,11 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { BillRow } from '@/components/bill-row';
-import { Capsules } from '@/components/goal-capsules';
 import { Icon } from '@/components/icon';
 import { Bar, Button, Card, Empty, enter, IconTile, layout, Press, Rolling, Round, s, Screen, Section, Segmented, SPRING, T } from '@/components/ui';
-import { billsIn, goalDates, nextDue, nextPayday, paydaysLeft, saved, type Period } from '@/domain/budget';
+import { billsIn, goalBalance, nextDue, type Period } from '@/domain/budget';
 import { categoryFor } from '@/domain/catalog';
-import { addDays, dayKey, daysBetween, shortDate } from '@/domain/dates';
+import { addDays, dayKey, daysBetween } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import type { CategoryId, Data } from '@/domain/types';
 import { photoUri } from '@/services/photos';
@@ -58,11 +57,11 @@ function Budgets({ data, now }: { data: Data; now: Date }) {
   const c = useColors();
   const sum = useSummary();
   const list = (Object.entries(data.settings.budgets) as [CategoryId, number][]).map(([id, budget]) => ({ ...categoryFor(id), budget, spent: sum.byCategory[id] ?? 0 }));
-  if (!list.length) return <Empty icon="tag" title="Give each category a limit" text="Set how much you want to spend on food, fares and the rest each cutoff." action="Set budgets" onAction={() => router.push('/budgets')} />;
+  if (!list.length) return <Empty icon="tag" title="Give each category a limit" text="Start from a ready-made budget, or make a preset of your own." action="Add a budget" onAction={() => router.push('/budget/add')} />;
   const day = daysBetween(sum.period.start, now) + 1;
   const pace = day / sum.period.days;
   const fast = list.filter((x) => x.spent > x.budget * pace);
-  const title = !fast.length ? (list.length === 1 ? `${list[0].name} is on pace` : `${COUNT[list.length]} are on pace`) : fast.length === 1 ? `${fast[0].name} is ahead of pace` : `${fast.length} are ahead of pace`;
+  const title = !fast.length ? (list.length === 1 ? `${list[0].name} is on pace` : `${COUNT[list.length] ?? `All ${list.length}`} are on pace`) : fast.length === 1 ? `${fast[0].name} is ahead of pace` : `${fast.length} are ahead of pace`;
   return (
     <>
       <Animated.View entering={enter(0)} style={{ paddingHorizontal: 4, gap: 2 }}><T t="title">{title}</T><T t="sub" c="slateDeep">The dark line marks today, day {day} of {sum.period.days}.</T></Animated.View>
@@ -87,34 +86,27 @@ function Budgets({ data, now }: { data: Data; now: Date }) {
   );
 }
 
-function Goals({ data, now }: { data: Data; now: Date }) {
+function Goals({ data }: { data: Data }) {
   const c = useColors();
-  const sum = useSummary();
-  if (!data.goals.length) return <Empty icon="target" title="What are you saving for?" text="Pick a goal and Capsy puts a little in it every payday." action="Start a goal" onAction={() => router.push('/goal/new')} />;
-  const next = data.goals.reduce((n, g) => n + Math.min(g.each, Math.max(0, g.target - saved(g, data.entries))), 0);
+  if (!data.goals.length) return <Empty icon="target" title="What are you saving for?" text="Pick a goal and the wallet you save it in. Capsy follows the balance for you." action="Start a goal" onAction={() => router.push('/goal/new')} />;
+  const list = data.goals.map((g) => ({ g, have: Math.max(0, goalBalance(g, data.wallets, data.entries)) }));
+  const near = list.filter((x) => x.have < x.g.target).sort((a, b) => a.g.target - a.have - (b.g.target - b.have))[0];
   return (
     <>
-      <Animated.View entering={enter(0)} style={{ paddingHorizontal: 4, gap: 2 }}><T t="title">{next ? `${peso(next)} goes in on ${shortDate(nextPayday(sum.period))}` : 'Every goal is reached'}</T><T t="sub" c="slateDeep">Each capsule is one payday.</T></Animated.View>
-      {data.goals.map((g, i) => {
-        const have = saved(g, data.entries);
-        const left = paydaysLeft(g, have);
-        const done = Math.max(have > 0 ? 1 : 0, Math.floor(have / g.each));
-        const dates = goalDates(g, have, now, data.settings);
-        const count = done + left;
-        return (
-          <Card key={g.id} i={i + 1} pad={0}>
-            <Press scale={0.98} onPress={() => router.push(`/goal/${g.id}`)} style={{ padding: 16, gap: 14 }}>
-              <View style={s.row}>
-                {g.photo ? <Image source={{ uri: photoUri(g.photo) }} style={{ width: 44, height: 44, borderRadius: 14 }} contentFit="cover" /> : <IconTile name={g.icon} />}
-                <View style={{ flex: 1 }}><T t="headline" numberOfLines={1}>{g.name}</T><T t="foot" c="slateDeep">{left ? `Ready ${shortDate(dates[dates.length - 1])}` : 'You made it'}</T></View>
-                <Icon name="right" size={15} color={c.slate} />
-              </View>
-              {count <= 30 ? <Capsules bare height={56} perRow={Math.max(8, count)} items={Array.from({ length: count }, (_, k) => ({ state: k < done ? 'done' : 'later' }))} /> : <Bar value={have / g.target} height={20} color={c.main} bg={c.tint} />}
-              <View style={s.between}><T t="footStrong">{peso(have)} of {peso(g.target)}</T><T t="foot" c="slateDeep">{left ? `${left} ${left === 1 ? 'payday' : 'paydays'} to go` : 'Goal reached'}</T></View>
-            </Press>
-          </Card>
-        );
-      })}
+      <Animated.View entering={enter(0)} style={{ paddingHorizontal: 4, gap: 2 }}><T t="title">{near ? `${near.g.name} is ${peso(near.g.target - near.have)} away` : 'Every goal is reached'}</T><T t="sub" c="slateDeep">Goals follow your wallet balances.</T></Animated.View>
+      {list.map(({ g, have }, i) => (
+        <Card key={g.id} i={i + 1} pad={0}>
+          <Press scale={0.98} onPress={() => router.push(`/goal/${g.id}`)} style={{ padding: 16, gap: 14 }}>
+            <View style={s.row}>
+              {g.photo ? <Image source={{ uri: photoUri(g.photo) }} style={{ width: 44, height: 44, borderRadius: 14 }} contentFit="cover" /> : <IconTile name={g.icon} />}
+              <View style={{ flex: 1 }}><T t="headline" numberOfLines={1}>{g.name}</T><T t="foot" c="slateDeep" numberOfLines={1}>{data.wallets.find((w) => w.id === g.walletId)?.name ?? 'All wallets'}</T></View>
+              <Icon name="right" size={15} color={c.slate} />
+            </View>
+            <Bar value={have / g.target} height={26} color={c.main} bg={c.tint} delay={150 + i * 80} />
+            <View style={s.between}><T t="footStrong">{peso(have)} of {peso(g.target)}</T><T t="foot" c="slateDeep">{have < g.target ? `${peso(g.target - have)} to go` : 'Goal reached'}</T></View>
+          </Press>
+        </Card>
+      ))}
       <Button kind="soft" label="Start a goal" onPress={() => router.push('/goal/new')} />
     </>
   );
@@ -126,9 +118,9 @@ export default function Plan() {
   const sum = useSummary();
   const [tab, setTab] = useState<'Bills' | 'Budgets' | 'Goals'>('Bills');
   return (
-    <Screen tab title="Plan" right={<Round icon="plus" label={tab === 'Bills' ? 'Add a bill' : tab === 'Budgets' ? 'Set budgets' : 'Start a goal'} onPress={() => router.push(tab === 'Bills' ? '/bill' : tab === 'Budgets' ? '/budgets' : '/goal/new')} />}>
+    <Screen tab title="Plan" right={<Round icon="plus" label={tab === 'Bills' ? 'Add a bill' : tab === 'Budgets' ? 'Add a budget' : 'Start a goal'} onPress={() => router.push(tab === 'Bills' ? '/bill' : tab === 'Budgets' ? '/budget/add' : '/goal/new')} />}>
       <Segmented items={(['Bills', 'Budgets', 'Goals'] as const).map((v) => ({ value: v, label: v }))} value={tab} onChange={setTab} />
-      <View key={tab} style={{ gap: 16 }}>{tab === 'Bills' ? <Bills data={data} now={now} period={sum.period} /> : tab === 'Budgets' ? <Budgets data={data} now={now} /> : <Goals data={data} now={now} />}</View>
+      <View key={tab} style={{ gap: 16 }}>{tab === 'Bills' ? <Bills data={data} now={now} period={sum.period} /> : tab === 'Budgets' ? <Budgets data={data} now={now} /> : <Goals data={data} />}</View>
     </Screen>
   );
 }

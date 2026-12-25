@@ -1,4 +1,4 @@
-import type { CategoryId, WalletType } from './types';
+import type { CategoryId, Preset, Settings, WalletType } from './types';
 
 export type Provider = { name: string; mark: string; color: string; card: string; type: WalletType; note: string };
 // Letter marks are placeholders. Use official logos only with permission from each provider.
@@ -39,6 +39,30 @@ const EXTRA: Record<string, Category> = {
   income: { id: 'income', name: 'Income', icon: 'peso' },
   savings: { id: 'savings', name: 'Savings', icon: 'target' },
 };
-export const categoryFor = (id: CategoryId) => CATEGORIES.find((c) => c.id === id) ?? EXTRA[id] ?? CATEGORIES[7];
+/** Budgets to start from, with a suggested amount for each cutoff. The later ones become categories of their own once added. */
+export const READY_MADE: Preset[] = [
+  { id: 'food', name: 'Food', icon: 'food', amount: 4500 },
+  { id: 'transport', name: 'Transport', icon: 'bus', amount: 1800 },
+  { id: 'groceries', name: 'Groceries', icon: 'cart', amount: 3000 },
+  { id: 'milktea', name: 'Milk tea', icon: 'cup', amount: 800 },
+  { id: 'load', name: 'Load and data', icon: 'phone', amount: 300 },
+  { id: 'family', name: 'Family', icon: 'people', amount: 2000 },
+  { id: 'shopping', name: 'Shopping', icon: 'bag', amount: 1000 },
+  { id: 'utilities', name: 'Water and gas', icon: 'drop', amount: 600 },
+  { id: 'gifts', name: 'Gifts', icon: 'gift', amount: 500 },
+  { id: 'fun', name: 'Fun', icon: 'film', amount: 1500 },
+  { id: 'health', name: 'Health', icon: 'medkit', amount: 1000 },
+];
+export const PRESET_ICONS = ['heart', 'cup', 'bag', 'people', 'gift', 'cart', 'car', 'laptop', 'film', 'medkit', 'plane', 'tag'];
+
+// The store keeps this list in step with the saved presets, so any part of the app can name one.
+let mine: Preset[] = [];
+export const setPresets = (list: Preset[]) => { mine = list; };
+export const categoryFor = (id: CategoryId): Category => CATEGORIES.find((c) => c.id === id) ?? EXTRA[id] ?? mine.find((c) => c.id === id) ?? READY_MADE.find((c) => c.id === id) ?? CATEGORIES[7];
+/** What an expense can be filed under: the built-in categories and every other budget. */
+export const expenseCategories = (budgets: Settings['budgets'], also?: CategoryId): Category[] => {
+  const more = [...Object.keys(budgets), ...(also ? [also] : [])].filter((id) => !CATEGORIES.some((c) => c.id === id) && !EXTRA[id]);
+  return [...[...new Set(more)].map(categoryFor).filter((c) => c.id !== 'other'), ...CATEGORIES];
+};
 export const GOAL_ICONS = ['phone', 'plane', 'laptop', 'gift', 'car', 'home'];
 export const BILL_ICONS = ['bolt', 'wifi', 'drop', 'phone', 'home', 'car', 'film', 'heart'];
