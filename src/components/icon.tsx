@@ -53,6 +53,8 @@ const ICONS = {
   lock: ['lock.fill', 'lock-closed'],
   face: ['faceid', 'finger-print'],
   swap: ['arrow.up.arrow.down', 'swap-vertical'],
+  grid: ['square.grid.2x2.fill', 'grid'],
+  list: ['list.bullet', 'list'],
   more: ['ellipsis', 'ellipsis-horizontal'],
   pencil: ['pencil', 'pencil'],
   del: ['delete.left', 'backspace-outline'],

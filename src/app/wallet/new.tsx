@@ -37,7 +37,7 @@ export default function NewWallet() {
   const old = wallets.find((w) => w.id === p.id);
   const [own, setOwn] = useState(old?.provider ?? p.provider ?? '');
   const other = p.other === '1';
-  const provider = other ? own.trim() || 'My wallet' : (old?.provider ?? p.provider ?? 'Cash');
+  const provider = other ? (own.trim() ? providerFor(own.trim()).name : 'My wallet') : (old?.provider ?? p.provider ?? 'Cash');
   const known = providerFor(provider);
   const [type, setType] = useState<WalletType>(old?.type ?? ((p.type as WalletType) || known.type));
   const [name, setName] = useState(old?.name ?? '');
@@ -94,7 +94,7 @@ export default function NewWallet() {
         {type === 'Bank' && <Row title="Credit card" sub="Counts as money you owe" last={!credit && provider === 'Cash'}><Toggle label="Credit card" value={credit} onChange={setCredit} /></Row>}
         {type === 'Bank' && credit && <Field label="Due day each month" placeholder="Optional" keyboardType="number-pad" maxLength={2} value={dueDay} onChangeText={(t) => setDueDay(t.replace(/\D/g, ''))} />}
         {provider !== 'Cash' && !credit && <Row title="QR code" right={qr ? 'Added' : 'Optional'} chevron onPress={() => setSheet('qr')} />}
-        {provider !== 'Cash' && <Row title="Logo" right={logo ? 'Your picture' : LOGOS[provider] ? provider : 'Optional'} chevron last onPress={() => (logo ? setSheet('logo') : pick())} />}
+        {provider !== 'Cash' && <Row title="Logo" right={logo ? 'Your picture' : LOGOS[known.name] ? provider : 'Optional'} chevron last onPress={() => (logo ? setSheet('logo') : pick())} />}
       </Card>
       <Card i={3} style={{ gap: 12 }}>
         <View style={s.between}><T t="headline">Card color</T><T t="sub" c="slateDeep">{presets.find((x) => x.color === color)?.name ?? 'Custom'}</T></View>
@@ -105,7 +105,7 @@ export default function NewWallet() {
       <Sheet open={sheet === 'logo'} onClose={() => setSheet(undefined)} title="Wallet logo">
         <View>
           <Row icon="photo" title="Choose another picture" sub="A square one looks best" onPress={pick} />
-          <Row icon="trash" title="Remove your picture" sub={LOGOS[provider] ? `Go back to the ${provider} logo` : 'Go back to the letter'} last onPress={() => { setSheet(undefined); swap(undefined); }} />
+          <Row icon="trash" title="Remove your picture" sub={LOGOS[known.name] ? `Go back to the ${provider} logo` : 'Go back to the letter'} last onPress={() => { setSheet(undefined); swap(undefined); }} />
         </View>
       </Sheet>
       <Sheet open={custom} onClose={() => setCustom(false)} title="Custom color" sub="The card fades from your color to white.">

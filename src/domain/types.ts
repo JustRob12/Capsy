@@ -110,6 +110,8 @@ export type Settings = {
   hideBalances: boolean;
   /** Amounts on Home and Wallets are hidden right now. */
   hidden: boolean;
+  /** How the wallets are shown on Wallets. */
+  walletView: 'grid' | 'list';
   /** Days with at least one action, oldest first. */
   active: string[];
   best?: Best;

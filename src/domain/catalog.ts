@@ -20,8 +20,10 @@ export const PROVIDERS: Provider[] = [
 ];
 export const POPULAR = 6;
 export const CASH: Provider = { name: 'Cash', mark: '₱', color: '#5F6162', card: '#696B6C', type: 'Personal', note: 'Money on hand' };
+const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/bank$/, '');
+/** Finds the bank for a name, also when it is typed by hand, such as "Maribank" or "gcash". */
 export const providerFor = (name: string): Provider =>
-  PROVIDERS.find((p) => p.name === name) ?? (name === 'Cash' ? CASH : { name, mark: (name.trim()[0] ?? '?').toUpperCase(), color: '#5F6162', card: '#125E8A', type: 'Personal', note: 'Your own' });
+  PROVIDERS.find((p) => plain(p.name) === plain(name)) ?? (name === 'Cash' ? CASH : { name, mark: (name.trim()[0] ?? '?').toUpperCase(), color: '#5F6162', card: '#125E8A', type: 'Personal', note: 'Your own' });
 
 export type Category = { id: CategoryId; name: string; icon: string };
 export const CATEGORIES: Category[] = [

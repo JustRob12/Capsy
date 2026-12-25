@@ -101,7 +101,7 @@ export function IconTile({ name, size = 44, color, bg }: { name: string; size?: 
 
 export function ProviderTile({ provider, size = 44, light, logo }: { provider: string; size?: number; light?: boolean; logo?: string }) {
   const c = useColors();
-  const picture = logo ? { uri: photoUri(logo) } : LOGOS[provider];
+  const picture = logo ? { uri: photoUri(logo) } : LOGOS[providerFor(provider).name];
   // A thin edge keeps a logo apart from a card or a row of the same color.
   if (picture) return <View style={{ width: size, height: size, borderRadius: size * 0.31, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: light ? 1.5 : StyleSheet.hairlineWidth, borderColor: light ? '#FFFFFF' : c.line }}><Image source={picture} style={{ flex: 1 }} contentFit="cover" /></View>;
   const p = providerFor(provider);

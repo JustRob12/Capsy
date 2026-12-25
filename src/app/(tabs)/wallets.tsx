@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { Card, Chip, Empty, enter, layout, Press, Rolling, Round, Row, s, Screen, T } from '@/components/ui';
+import Animated, { FadeIn, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { Chip, Empty, enter, layout, Press, Rolling, Round, s, Screen, T, tap } from '@/components/ui';
 import { Icon } from '@/components/icon';
-import { WalletCard, WalletTile } from '@/components/wallet-card';
+import { WalletBar, WalletCard, WalletSquare } from '@/components/wallet-card';
 import { balance, totals } from '@/domain/budget';
 import { dayInMonth, shortDate, startOfDay } from '@/domain/dates';
 import { peso } from '@/domain/money';
-import type { Wallet, WalletType } from '@/domain/types';
+import type { Settings, Wallet, WalletType } from '@/domain/types';
 import { useMoney, useNow, useStore } from '@/store';
 import { useColors } from '@/theme';
 
@@ -28,10 +28,24 @@ function Dot({ i, x, step }: { i: number; x: SharedValue<number>; step: number }
   return <Animated.View style={[{ height: 6, borderRadius: 3, backgroundColor: c.main }, a]} />;
 }
 
+function ViewSwitch({ value, onChange }: { value: Settings['walletView']; onChange: (v: Settings['walletView']) => void }) {
+  const c = useColors();
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', height: 36, borderRadius: 18, padding: 3, backgroundColor: c.line }}>
+      {(['grid', 'list'] as const).map((v) => (
+        <Press key={v} silent scale={0.92} hitSlop={4} accessibilityLabel={v === 'grid' ? 'Show as grid' : 'Show as list'} accessibilityState={{ selected: v === value }} onPress={() => { if (v !== value) { tap(); onChange(v); } }} style={[s.center, { width: 38, height: 30, borderRadius: 15, backgroundColor: v === value ? c.selected : 'transparent' }]}>
+          <Icon name={v} size={15} color={v === value ? c.main : c.slateDeep} />
+        </Press>
+      ))}
+    </View>
+  );
+}
+
 export default function Wallets() {
   const c = useColors();
   const { width } = useWindowDimensions();
-  const { wallets, entries } = useStore();
+  const { wallets, entries, set } = useStore();
+  const view = useStore((x) => x.settings.walletView);
   const { hidden, money, toggle } = useMoney();
   const now = useNow();
   const [type, setType] = useState<WalletType | 'All'>('All');
@@ -42,14 +56,16 @@ export default function Wallets() {
   const shown = type === 'All' ? wallets : wallets.filter((w) => w.type === type);
   const t = totals(shown, entries);
   const open = (w: Wallet) => router.push(`/wallet/${w.id}`);
-  const sub = (w: Wallet) => {
+  const sub = (w: Wallet, short?: boolean) => {
     if (w.provider === 'Cash') return 'On hand';
     let due = '';
     if (w.credit && w.dueDay) {
       let d = dayInMonth(now.getFullYear(), now.getMonth(), w.dueDay);
       if (d < startOfDay(now)) d = dayInMonth(now.getFullYear(), now.getMonth() + 1, w.dueDay);
+      if (short) return `Due ${shortDate(d)}`;
       due = `, due ${shortDate(d)}`;
     }
+    if (w.name === w.provider && !w.last4) return `${w.type}${due}`;
     return `${w.provider}${w.last4 ? ` •••• ${w.last4}` : ''}${due}`;
   };
   return (
@@ -73,10 +89,13 @@ export default function Wallets() {
             <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: -8 }}>{wallets.map((w, i) => <Dot key={w.id} i={i} x={x} step={step} />)}</View>
           </Animated.View>
           <Animated.View entering={enter(3)} style={{ gap: 8 }}>
-            <View style={s.section}><T t="title">Your wallets</T><Press onPress={() => router.push('/wallet/choose')} hitSlop={10} style={[s.row, { gap: 5 }]}><Icon name="plus" size={16} color={c.deep} /><T t="subStrong" c="deep">Add</T></Press></View>
-            <Card pad={4} style={{ paddingHorizontal: 16 }}>
-              {wallets.map((w, i) => <Row key={w.id} tile={<WalletTile wallet={w} />} title={w.name} sub={sub(w)} right={money(balance(w, entries))} last={i === wallets.length - 1} onPress={() => open(w)} />)}
-            </Card>
+            <View style={s.section}><T t="title">Your wallets</T><View style={[s.row, { gap: 14 }]}><ViewSwitch value={view} onChange={(walletView) => set({ walletView })} /><Press onPress={() => router.push('/wallet/choose')} hitSlop={10} style={[s.row, { gap: 5 }]}><Icon name="plus" size={16} color={c.deep} /><T t="subStrong" c="deep">Add</T></Press></View></View>
+            <Animated.View key={view} entering={FadeIn.duration(220)} style={view === 'grid' ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } : { gap: 8 }}>
+              {wallets.map((w) => {
+                const p = { wallet: w, sub: sub(w, view === 'grid'), amount: money(balance(w, entries)), onPress: () => open(w) };
+                return view === 'grid' ? <View key={w.id} style={{ width: (width - 42) / 2 }}><WalletSquare {...p} onQr={() => router.push({ pathname: '/wallet/qr', params: { id: w.id } })} /></View> : <WalletBar key={w.id} {...p} />;
+              })}
+            </Animated.View>
           </Animated.View>
         </>
       ) : shown.length ? (

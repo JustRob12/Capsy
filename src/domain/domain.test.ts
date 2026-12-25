@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balance, billsIn, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextDues, nextPay, nextPays, partOfPay, paydayEntries, perMonth, periodFor, reschedule, summarize, totals, upcoming } from './budget';
+import { providerFor } from './catalog';
 import type { Entry } from './types';
 import { addDays, dayKey, fromKey } from './dates';
 import { peso, showTyped, typeKey } from './money';
@@ -27,6 +28,13 @@ describe('bills due soon', () => {
   it('skips paid months and months before the bill was added', () => {
     expect(nextDues(bill(24, { paid: ['2026-12-24'] }), now, 2).map(dayKey)).toEqual(['2027-01-24', '2027-02-24']);
     expect(nextDues(bill(24, { from: '2027-01-01' }), now, 1).map(dayKey)).toEqual(['2027-01-24']);
+  });
+});
+
+describe('banks typed by hand', () => {
+  it('finds the bank whatever the spelling', () => {
+    expect(['Maribank', 'gcash', 'Gotyme Bank', 'security bank', 'bpi'].map((n) => providerFor(n).name)).toEqual(['MariBank', 'GCash', 'GoTyme', 'Security Bank', 'BPI']);
+    expect(['Bank', 'Pag-IBIG', 'Cash'].map((n) => providerFor(n).name)).toEqual(['Bank', 'Pag-IBIG', 'Cash']);
   });
 });
 
