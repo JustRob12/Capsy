@@ -6,6 +6,7 @@ import { clock, longDate } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import type { Entry } from '@/domain/types';
 import { useStore } from '@/store';
+import { BillTile } from './bill-tile';
 import { confirm, toast } from './overlays';
 import { Sheet } from './sheet';
 import { Button, Row } from './ui';
@@ -38,7 +39,7 @@ export function EntryRow({ entry: e, note, sub, plain, last, walletId, money = p
   };
   return (
     <>
-      <Row icon={icon} title={title} sub={sub ?? (to ? `${wallet} to ${to}` : wallet)} right={amount} note={note} last={last} onPress={() => setOpen(true)} />
+      <Row icon={icon} tile={bill && <BillTile bill={bill} />} title={title} sub={sub ?? (to ? `${wallet} to ${to}` : wallet)} right={amount} note={note} last={last} onPress={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} title={title} sub={`${longDate(new Date(e.date))}, ${clock(new Date(e.date))}`}>
         <View>
           <Row icon={icon} title={categoryFor(e.category).name} sub="Category" right={amount} note="Amount" />

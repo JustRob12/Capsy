@@ -111,7 +111,7 @@ export const useStore = create<Data & Actions>()((set, get) => ({
         }),
       };
     }),
-  saveBill: (b) => set((s) => ({ bills: b.id ? s.bills.map((x) => (x.id === b.id ? { ...x, ...b, id: x.id } : x)) : [...s.bills, { ...b, id: newId(), paid: [], from: dayKey(new Date()) }] })),
+  saveBill: (b) => set((s) => ({ bills: b.id ? s.bills.map((x) => (x.id === b.id ? { ...x, ...b, id: x.id } : x)) : [...s.bills, { ...b, id: newId(), paid: [], from: b.from ?? dayKey(new Date()) }] })),
   removeBill: (id) => set((s) => ({ bills: s.bills.filter((b) => b.id !== id), entries: s.entries.map((e) => (e.billId === id ? { ...e, billId: 'removed' } : e)) })),
   payBill: (id, due) => {
     const bill = get().bills.find((b) => b.id === id);

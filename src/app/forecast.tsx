@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { BillTile } from '@/components/bill-tile';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -68,7 +69,7 @@ export default function Forecast() {
         <Chart points={points} lowest={points.indexOf(lowest)} />
       </Card>
       <Section i={1} title="What moves it">
-        <Card pad={4} style={{ paddingHorizontal: 16 }}>{events.length ? events.map((e, i) => <Row key={i} icon={e.icon} title={e.title} sub={longDate(e.date)} right={peso(e.amount, { sign: true })} last={i === events.length - 1} />) : <Row icon="calendar" title="Nothing planned" sub="Add bills and paydays to see them here" last />}</Card>
+        <Card pad={4} style={{ paddingHorizontal: 16 }}>{events.length ? events.map((e, i) => <Row key={i} icon={e.icon} tile={e.bill && <BillTile bill={e.bill} />} title={e.title} sub={longDate(e.date)} right={peso(e.amount, { sign: true })} last={i === events.length - 1} />) : <Row icon="calendar" title="Nothing planned" sub="Add bills and paydays to see them here" last />}</Card>
       </Section>
       <T t="foot" c="slateDeep" center>Everyday spending is not counted here.</T>
     </Screen>

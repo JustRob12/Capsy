@@ -109,13 +109,12 @@ export const inPeriod = (iso: string, p: Period) => {
 /** Everyday spending. Bills are set aside on their own, so they are not counted twice. */
 export const isEveryday = (e: Entry) => e.kind === 'expense' && !e.billId;
 
-export const billDate = (b: Bill, p: Period) => {
-  for (const m of [0, 1]) {
-    const d = dayInMonth(p.start.getFullYear(), p.start.getMonth() + m, b.dueDay);
-    if (d >= p.start && d <= p.end) return b.from && dayKey(d) < b.from ? null : d;
-  }
-  return null;
-};
+/** The due dates of a bill in the months that follow a day, from the first of that month. */
+const dueDates = (b: Bill, from: Date, months: number) =>
+  Array.from({ length: months }, (_, m) => dayInMonth(from.getFullYear(), from.getMonth() + m, b.dueDay)).filter((d) => (b.month === undefined || d.getMonth() === b.month) && !(b.from && dayKey(d) < b.from));
+export const billDate = (b: Bill, p: Period) => dueDates(b, p.start, 2).find((d) => d >= p.start && d <= p.end) ?? null;
+/** What a bill costs in a usual month. */
+export const perMonth = (b: Bill) => (b.month === undefined ? b.amount : b.amount / 12);
 export const billsIn = (bills: Bill[], p: Period) =>
   bills
     .flatMap((bill) => {
@@ -126,11 +125,15 @@ export const billsIn = (bills: Bill[], p: Period) =>
 /** The next unpaid due dates of a bill, today or later. */
 export const nextDues = (b: Bill, now: Date, count: number) => {
   const today = startOfDay(now);
-  return Array.from({ length: 14 }, (_, m) => dayInMonth(today.getFullYear(), today.getMonth() + m, b.dueDay))
-    .filter((d) => d >= today && !b.paid.includes(dayKey(d)) && !(b.from && dayKey(d) < b.from))
-    .slice(0, count);
+  return dueDates(b, today, 37).filter((d) => d >= today && !b.paid.includes(dayKey(d))).slice(0, count);
 };
 export const nextDue = (b: Bill, now: Date) => nextDues(b, now, 1)[0] ?? startOfDay(now);
+
+/** Every bill with its next unpaid date, soonest first. A late one from this cutoff keeps its own date. */
+export const upcoming = (bills: Bill[], p: Period, now: Date) =>
+  bills
+    .map((bill) => ({ bill, date: billsIn([bill], p).find((b) => !b.paid)?.date ?? nextDue(bill, now) }))
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
 
 /** How many days before its due date a bill sends a reminder. */
 export const REMIND_DAYS = 3;
@@ -198,12 +201,9 @@ export const forecast = (data: Data, now: Date, days = 30) => {
   const today = startOfDay(now);
   const last = addDays(today, days);
   let money = data.wallets.filter((w) => !w.credit).reduce((n, w) => n + balance(w, data.entries), 0);
-  const events: { date: Date; title: string; icon: string; amount: number }[] = [];
+  const events: { date: Date; title: string; icon: string; amount: number; bill?: Bill }[] = [];
   for (const b of data.bills)
-    for (let m = 0; m < 3; m++) {
-      const d = dayInMonth(today.getFullYear(), today.getMonth() + m, b.dueDay);
-      if (d >= today && d <= last && !b.paid.includes(dayKey(d))) events.push({ date: d, title: b.name, icon: b.icon, amount: -b.amount });
-    }
+    for (const d of nextDues(b, now, 3)) if (d <= last) events.push({ date: d, title: b.name, icon: b.icon, amount: -b.amount, bill: b });
   for (const job of data.settings.jobs)
     for (let d = nextPay(job, now); d <= last; d = nextPay(job, d))
       if (job.takeHome) events.push({ date: d, title: job.name, icon: 'briefcase', amount: job.takeHome });

@@ -1,3 +1,4 @@
+import { subIcon } from './services';
 import { jobKey, periodFor } from './budget';
 import { addDays, dayKey } from './dates';
 import { markDay } from './streak';
@@ -98,6 +99,7 @@ export const sampleData = (now: Date): Data => {
   ];
   const day = (offset: number) => addDays(p.start, Math.min(p.days - 1, offset)).getDate();
   const bill = (id: string, name: string, icon: string, amount: number, dueDay: number, paid: string[] = []): Bill => ({ id, name, icon, amount, dueDay, walletId: 'w-bpi', paid });
+  const plan = (id: string, service: string, amount: number, next: Date, yearly = false): Bill => ({ ...bill(id, service, subIcon(service), amount, next.getDate()), sub: true, service, from: dayKey(next), ...(yearly && { month: next.getMonth() }) });
   const nextWeek = addDays(p.end, 7).getDate();
   const bills = [
     bill('b-rent', 'Rent', 'home', 7500, day(1), [dayKey(addDays(p.start, 1))]),
@@ -105,6 +107,10 @@ export const sampleData = (now: Date): Data => {
     bill('b-internet', 'Home internet', 'wifi', 1599, day(12)),
     bill('b-water', 'Water', 'drop', 931, day(13)),
     bill('b-phone', 'Phone plan', 'phone', 899, nextWeek),
+    plan('b-netflix', 'Netflix', 549, addDays(p.end, 4)),
+    plan('b-spotify', 'Spotify', 169, addDays(p.end, 6)),
+    plan('b-chatgpt', 'ChatGPT', 1100, addDays(p.end, 9)),
+    plan('b-canva', 'Canva', 2490, addDays(p.end, 40), true),
   ];
   return {
     wallets,

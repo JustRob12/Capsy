@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, billsIn, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextDues, nextPay, nextPays, partOfPay, paydayEntries, periodFor, reschedule, summarize, totals } from './budget';
+import { balance, billsIn, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextDues, nextPay, nextPays, partOfPay, paydayEntries, perMonth, periodFor, reschedule, summarize, totals, upcoming } from './budget';
 import type { Entry } from './types';
 import { addDays, dayKey, fromKey } from './dates';
 import { peso, showTyped, typeKey } from './money';
@@ -27,6 +27,24 @@ describe('bills due soon', () => {
   it('skips paid months and months before the bill was added', () => {
     expect(nextDues(bill(24, { paid: ['2026-12-24'] }), now, 2).map(dayKey)).toEqual(['2027-01-24', '2027-02-24']);
     expect(nextDues(bill(24, { from: '2027-01-01' }), now, 1).map(dayKey)).toEqual(['2027-01-24']);
+  });
+});
+
+describe('subscriptions', () => {
+  const yearly = { id: 'y', name: 'Canva', icon: 'repeat', amount: 2400, dueDay: 28, month: 11, walletId: '', paid: [] as string[], sub: true };
+  it('sets a yearly one aside only in the cutoff when it renews', () => {
+    expect(billsIn([yearly], periodFor(now, rule)).map((b) => dayKey(b.date))).toEqual(['2026-12-28']);
+    expect(billsIn([yearly], periodFor(new Date(2027, 0, 20), rule))).toEqual([]);
+    expect(nextDues({ ...yearly, paid: ['2026-12-28'] }, now, 2).map(dayKey)).toEqual(['2027-12-28', '2028-12-28']);
+  });
+  it('counts a yearly one as a twelfth of its price each month', () => {
+    expect(perMonth(yearly)).toBe(200);
+    expect(perMonth({ ...yearly, month: undefined })).toBe(2400);
+  });
+  it('waits for the first payment, such as after a free trial', () => {
+    const trial = { ...yearly, month: undefined, dueDay: 25, from: '2027-02-25' };
+    expect(billsIn([trial], periodFor(now, rule))).toEqual([]);
+    expect(upcoming([trial, yearly], periodFor(now, rule), now).map((b) => dayKey(b.date))).toEqual(['2026-12-28', '2027-02-25']);
   });
 });
 

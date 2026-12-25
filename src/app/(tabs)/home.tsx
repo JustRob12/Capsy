@@ -6,6 +6,7 @@ import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BillRow } from '@/components/bill-row';
+import { BillTile } from '@/components/bill-tile';
 import { DayBars } from '@/components/day-bars';
 import { EntryRow } from '@/components/entry-row';
 import { GoalRow } from '@/components/goal-row';
@@ -16,7 +17,7 @@ import { dismiss } from '@/components/overlays';
 import { StreakDays } from '@/components/streak-days';
 import { Sheet } from '@/components/sheet';
 import { Button, Card, cheer, enter, Fade, LightStatus, Press, Rolling, Round, Row, s, Section, SOFT, T, TAB_SPACE } from '@/components/ui';
-import { billsIn, dueSoon, goalBalance, mainJob, nextDue, nextPayday, nextPays, previousPeriod, type Summary } from '@/domain/budget';
+import { billsIn, dueSoon, goalBalance, mainJob, nextPayday, nextPays, previousPeriod, upcoming, type Summary } from '@/domain/budget';
 import { clock, dayKey, daysBetween, dueWords, inDays, longDate, shortDate } from '@/domain/dates';
 import { refreshNow, useData, useMoney, useNow, useStore, useStreak, useSummary } from '@/store';
 import { alpha, TYPE, useColors } from '@/theme';
@@ -129,7 +130,7 @@ export default function Home() {
   );
 
   // With nothing left before payday, the next bills after it still show.
-  const later = bills.map((bill) => ({ bill, date: nextDue(bill, now) })).sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 3);
+  const later = upcoming(bills, sum.period, now).slice(0, 3);
   const list = due.length ? due : later;
   const Bills = (
     <Section i={5} title={bills.length && !due.length ? 'Next bills' : 'Due before payday'} action={bills.length ? 'See all' : undefined} onAction={() => router.navigate({ pathname: '/plan', params: { tab: 'Bills' } })}>
@@ -189,7 +190,7 @@ export default function Home() {
 
           {soon.length > 0 && (
             <Card i={3} pad={4} style={[lift, { paddingHorizontal: 16 }]}>
-              <Row icon={soon.length === 1 ? soon[0].bill.icon : 'bell'} title={soon.length === 1 ? `${soon[0].bill.name} ${dueWords(daysBetween(now, soon[0].date))}` : `${soon.length} bills are due soon`} sub={soon.length === 1 ? `${money(soon[0].bill.amount)}, ${longDate(soon[0].date)}` : `${soon[0].bill.name} ${dueWords(daysBetween(now, soon[0].date))}`} last chevron onPress={() => router.push('/notices')} />
+              <Row icon="bell" tile={soon.length === 1 ? <BillTile bill={soon[0].bill} /> : undefined} title={soon.length === 1 ? `${soon[0].bill.name} ${dueWords(daysBetween(now, soon[0].date))}` : `${soon.length} bills are due soon`} sub={soon.length === 1 ? `${money(soon[0].bill.amount)}, ${longDate(soon[0].date)}` : `${soon[0].bill.name} ${dueWords(daysBetween(now, soon[0].date))}`} last chevron onPress={() => router.push('/notices')} />
             </Card>
           )}
 

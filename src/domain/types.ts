@@ -51,6 +51,12 @@ export type Bill = {
   paid: string[];
   /** Due dates before this day are ignored, so a new bill does not start out overdue. */
   from?: string;
+  /** A subscription: a bill with its own place in Plan. */
+  sub?: boolean;
+  /** The service whose logo is shown, from the list in services.ts. */
+  service?: string;
+  /** Paid once a year, in this month (0 is January). Without it, paid every month. */
+  month?: number;
 };
 /** A goal has no money of its own. It follows the balance of one wallet, or of all of them. */
 export const ALL_WALLETS = 'all';

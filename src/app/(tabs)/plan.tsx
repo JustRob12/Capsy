@@ -3,13 +3,15 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { BillRow } from '@/components/bill-row';
+import { ServiceTile } from '@/components/bill-tile';
 import { GoalTile } from '@/components/goal-row';
 import { Icon } from '@/components/icon';
 import { Bar, Button, Card, Empty, enter, IconTile, layout, Press, Rolling, Round, s, Screen, Section, Segmented, SPRING, T } from '@/components/ui';
-import { billsIn, goalBalance, nextDue, type Period } from '@/domain/budget';
+import { billsIn, goalBalance, perMonth, REMIND_DAYS, upcoming, type Period } from '@/domain/budget';
 import { categoryFor } from '@/domain/catalog';
 import { addDays, dayKey, daysBetween } from '@/domain/dates';
 import { peso } from '@/domain/money';
+import { POPULAR_SUBS } from '@/domain/services';
 import type { CategoryId, Data } from '@/domain/types';
 import { useData, useNow, useSummary } from '@/store';
 import { useColors } from '@/theme';
@@ -24,10 +26,11 @@ function Mark({ icon, paid, i }: { icon: string; paid: boolean; i: number }) {
 
 function Bills({ data, now, period }: { data: Data; now: Date; period: Period }) {
   const c = useColors();
-  const here = billsIn(data.bills, period);
+  const bills = data.bills.filter((b) => !b.sub);
+  const here = billsIn(bills, period);
   const left = here.filter((b) => !b.paid).reduce((n, b) => n + b.bill.amount, 0);
-  const next = [...here.filter((b) => !b.paid), ...data.bills.filter((b) => !here.some((h) => h.bill.id === b.id && !h.paid)).map((bill) => ({ bill, date: nextDue(bill, now) }))].sort((a, b) => a.date.getTime() - b.date.getTime());
-  if (!data.bills.length) return <Empty icon="calendar" title="Add your bills" text="Capsy sets them aside on payday, so the rest is truly yours to spend." action="Add a bill" onAction={() => router.push('/bill')} />;
+  const next = upcoming(bills, period, now);
+  if (!bills.length) return <Empty icon="calendar" title="Add your bills" text="Capsy sets them aside on payday, so the rest is truly yours to spend." action="Add a bill" onAction={() => router.push('/bill')} />;
   return (
     <>
       <Card i={1} style={{ gap: 14 }}>
@@ -47,6 +50,31 @@ function Bills({ data, now, period }: { data: Data; now: Date; period: Period })
         </View>
       </Card>
       <Section i={2} title="Coming up"><Card pad={4} style={{ paddingHorizontal: 16 }}>{next.map((b, i) => <Animated.View key={b.bill.id} layout={layout}><BillRow bill={b.bill} date={b.date} last={i === next.length - 1} note={b.date > period.end ? 'Next cutoff' : undefined} /></Animated.View>)}</Card></Section>
+    </>
+  );
+}
+
+function Subscriptions({ data, now, period }: { data: Data; now: Date; period: Period }) {
+  const list = upcoming(data.bills.filter((b) => b.sub), period, now);
+  const month = list.reduce((n, x) => n + perMonth(x.bill), 0);
+  if (!list.length)
+    return (
+      <Card i={2} style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>{POPULAR_SUBS.slice(0, 5).map((n) => <ServiceTile key={n} service={n} icon="repeat" />)}</View>
+        <T t="title" center>Which ones do you pay for?</T>
+        <T t="sub" c="slateDeep" center>See what they cost together, and get a reminder {REMIND_DAYS} days before each one renews.</T>
+        <Button label="Add a subscription" kind="soft" onPress={() => router.push('/sub/choose')} style={{ alignSelf: 'stretch', marginTop: 6 }} />
+      </Card>
+    );
+  return (
+    <>
+      <Card i={1} style={{ gap: 2 }}>
+        <T t="subStrong" c="slateDeep">{list.length === 1 ? '1 subscription costs' : `${list.length} subscriptions cost`}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><Rolling t="large" value={peso(Math.round(month))} /><T c="slateDeep" style={{ paddingBottom: 5 }}>a month</T></View>
+        <T t="foot" c="slateDeep">That is {peso(Math.round(month * 12))} a year. Each one is set aside in the cutoff when it renews.</T>
+      </Card>
+      <Section i={2} title="Next to renew"><Card pad={4} style={{ paddingHorizontal: 16 }}>{list.map((b, i) => <Animated.View key={b.bill.id} layout={layout}><BillRow bill={b.bill} date={b.date} last={i === list.length - 1} /></Animated.View>)}</Card></Section>
+      <Button kind="soft" label="Add a subscription" onPress={() => router.push('/sub/choose')} />
     </>
   );
 }
@@ -111,7 +139,14 @@ function Goals({ data }: { data: Data }) {
   );
 }
 
-type Tab = 'Bills' | 'Budgets' | 'Goals';
+const TABS = ['Bills', 'Subscriptions', 'Budgets', 'Goals'] as const;
+type Tab = (typeof TABS)[number];
+const ADD = {
+  Bills: { label: 'Add a bill', to: '/bill' },
+  Subscriptions: { label: 'Add a subscription', to: '/sub/choose' },
+  Budgets: { label: 'Add a budget', to: '/budget/add' },
+  Goals: { label: 'Start a goal', to: '/goal/new' },
+} as const;
 export default function Plan() {
   const data = useData();
   const now = useNow();
@@ -122,9 +157,9 @@ export default function Plan() {
   useEffect(() => { if (wanted) show(wanted); }, [wanted]);
   const setTab = (t: Tab) => { show(t); router.setParams({ tab: undefined }); };
   return (
-    <Screen tab title="Plan" right={<Round icon="plus" label={tab === 'Bills' ? 'Add a bill' : tab === 'Budgets' ? 'Add a budget' : 'Start a goal'} onPress={() => router.push(tab === 'Bills' ? '/bill' : tab === 'Budgets' ? '/budget/add' : '/goal/new')} />}>
-      <Segmented items={(['Bills', 'Budgets', 'Goals'] as const).map((v) => ({ value: v, label: v }))} value={tab} onChange={setTab} />
-      <View key={tab} style={{ gap: 16 }}>{tab === 'Bills' ? <Bills data={data} now={now} period={sum.period} /> : tab === 'Budgets' ? <Budgets data={data} now={now} /> : <Goals data={data} />}</View>
+    <Screen tab title="Plan" right={<Round icon="plus" label={ADD[tab].label} onPress={() => router.push(ADD[tab].to)} />}>
+      <Segmented fit items={TABS.map((v) => ({ value: v, label: v }))} value={tab} onChange={setTab} />
+      <View key={tab} style={{ gap: 16 }}>{tab === 'Bills' ? <Bills data={data} now={now} period={sum.period} /> : tab === 'Subscriptions' ? <Subscriptions data={data} now={now} period={sum.period} /> : tab === 'Budgets' ? <Budgets data={data} now={now} /> : <Goals data={data} />}</View>
     </Screen>
   );
 }
