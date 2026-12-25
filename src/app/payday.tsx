@@ -45,7 +45,7 @@ export default function ChangePayday() {
   const change = (v: 'once' | 'every') => { setMode(v); if (!(fromKey(key) >= moveRange(job, now, v === 'every').from)) setKey(dayKey(next)); };
   return (
     <Screen title="Change payday" left="close" footer={<Button label="Save payday" disabled={same || !moved} onPress={save} />}>
-      <Card i={0} pad={4} style={{ paddingHorizontal: 16 }}><Row icon="briefcase" title={job.name} sub={`Next payday ${longDate(next)}`} right={peso(job.takeHome)} last /></Card>
+      <Card i={0} pad={4} style={{ paddingHorizontal: 16 }}><Row icon="briefcase" title={job.name} sub={`Next payday ${shortDate(next)}`} right={peso(job.takeHome)} note="Edit" last chevron onPress={() => router.push({ pathname: '/settings/job', params: { id: job.id } })} /></Card>
       <Segmented items={[{ value: 'once', label: 'Only this one' }, { value: 'every', label: 'Every payday' }]} value={mode} onChange={change} />
       <Card i={1}>
         <View style={[s.between, { paddingLeft: 6, paddingBottom: 6 }]}>

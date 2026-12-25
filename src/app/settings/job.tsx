@@ -6,7 +6,7 @@ import { OFTEN, payDaysText, SchedulePicker } from '@/components/payday-picker';
 import { WalletSheet, WheelSheet } from '@/components/pickers';
 import { Sheet } from '@/components/sheet';
 import { Button, Card, cheer, Field, Press, Row, s, Screen, T, Toggle } from '@/components/ui';
-import { mainJob, reschedule } from '@/domain/budget';
+import { isNewJob, mainJob } from '@/domain/budget';
 import { fromKey, fullDate } from '@/domain/dates';
 import { showTyped, toNumber } from '@/domain/money';
 import type { Job } from '@/domain/types';
@@ -14,7 +14,7 @@ import { newId, useStore } from '@/store';
 
 export default function JobForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { settings, wallets } = useStore();
+  const { settings, wallets, entries } = useStore();
   const old = settings.jobs.find((j) => j.id === id);
   const isMain = !!old && mainJob(settings).id === old.id;
   const [job, setJob] = useState<Job>(() => old ?? { id: newId(), name: '', schedule: 'monthly', payDays: [30], fridayBefore: true, takeHome: 0, walletId: wallets.find((w) => !w.credit)?.id, since: new Date().toISOString() });
@@ -24,10 +24,9 @@ export default function JobForm() {
   const shut = () => setSheet(undefined);
   const save = () => {
     const st = useStore.getState();
-    // Pay that is already due is added under the old schedule first.
-    st.catchUp();
-    const now = new Date();
-    st.saveJob({ ...(old ? { ...reschedule(old, job, now), start: job.start, takeHome: job.takeHome, walletId: job.walletId } : { ...job, since: now.toISOString() }), name: job.name.trim(), main });
+    const form = { ...job, name: job.name.trim(), main };
+    if (old) st.editJob(form);
+    else st.saveJob({ ...form, since: new Date().toISOString() });
     cheer();
     router.back();
     toast(old ? 'Job saved' : `${job.name.trim()} is added`);
@@ -46,7 +45,7 @@ export default function JobForm() {
   const wallet = wallets.find((w) => w.id === job.walletId);
   const card = { paddingHorizontal: 16 };
   return (
-    <Screen title={old ? old.name : 'New job'} footer={<Button label={old ? 'Save job' : 'Add this job'} disabled={!job.name.trim() || !job.takeHome} onPress={save} />}>
+    <Screen title={old ? 'Edit job' : 'New job'} footer={<Button label={old ? 'Save job' : 'Add this job'} disabled={!job.name.trim() || !job.takeHome} onPress={save} />}>
       <Card i={0} pad={2} style={card}>
         <Field label="Company" placeholder="Name" autoCapitalize="words" maxLength={28} value={job.name} onChangeText={(name) => change({ name })} />
         <Row title="Started" right={job.start ? fullDate(fromKey(job.start)) : 'Choose a date'} last chevron onPress={() => setSheet('start')} />
@@ -64,7 +63,7 @@ export default function JobForm() {
       {old && <Press onPress={leave} style={[s.center, { height: 50 }]}><T t="headline" c="over">I left this job</T></Press>}
       <WheelSheet open={sheet === 'start'} onClose={shut} title="When did you start?" sub="Paydays before this date are not counted." value={job.start} onPick={(start) => change({ start })} />
       <WalletSheet open={sheet === 'wallet'} onClose={shut} value={job.walletId} onPick={(walletId) => change({ walletId })} title="Where does this pay go?" />
-      <Sheet open={sheet === 'days'} onClose={shut} title="When does it pay you?" sub={old ? 'This cutoff stays as it is. The new days start with your next payday.' : undefined}>
+      <Sheet open={sheet === 'days'} onClose={shut} title="When does it pay you?" sub={old && !isNewJob(old, entries, new Date()) ? 'This cutoff stays as it is. The new days start with your next payday.' : undefined}>
         <View style={{ gap: 8 }}><SchedulePicker value={job} onChange={change} /></View>
         <Button label="Done" onPress={shut} />
       </Sheet>

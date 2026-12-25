@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import { mainJob, partOfPay, paydayEntries, periodFor, summarize } from '../domain/budget';
+import { editJob, mainJob, partOfPay, paydayEntries, periodFor, summarize } from '../domain/budget';
 import { setPresets } from '../domain/catalog';
 import { dayKey } from '../domain/dates';
 import { peso } from '../domain/money';
@@ -43,6 +43,8 @@ type Actions = {
   payBill: (id: string, due: Date) => void;
   addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => string;
   saveJob: (job: Job) => void;
+  /** Changes the details of a saved job. */
+  editJob: (form: Job) => void;
   removeJob: (id: string) => void;
   savePreset: (p: Preset) => void;
   removePreset: (id: string) => void;
@@ -87,7 +89,7 @@ export const useStore = create<Data & Actions>()((set, get) => ({
           if (e.kind === 'transfer' && e.toWalletId === id) return [{ ...e, toWalletId: undefined }];
           return e.walletId === id ? [] : [e];
         }),
-        bills: s.bills.map((b) => (b.walletId === id ? { ...b, walletId: other } : b)),
+        bills: s.bills.map((b) => (b.walletId === id ? { ...b, walletId: '' } : b)),
         goals: s.goals.map((g) => (g.walletId === id ? { ...g, walletId: ALL_WALLETS } : g)),
         settings: { ...s.settings, jobs: s.settings.jobs.map((j) => (j.walletId === id ? { ...j, walletId: other || undefined } : j)) },
       };
@@ -134,6 +136,17 @@ export const useStore = create<Data & Actions>()((set, get) => ({
       const jobs = list.map((j) => ({ ...j, main: j.id === job.id ? main : j.main && !main }));
       return { settings: { ...s, jobs, carried: joined(s, jobs, entries) } };
     }),
+  editJob: (form) => {
+    // Pay that is already due is added under the old details first.
+    get().catchUp();
+    const s = get();
+    const old = s.settings.jobs.find((j) => j.id === form.id);
+    if (!old) return;
+    const { job, carried, entries } = editJob(s, old, form, new Date());
+    set({ entries, settings: { ...s.settings, carried } });
+    get().saveJob({ ...job, main: form.main });
+    get().catchUp();
+  },
   removeJob: (id) =>
     set(({ settings: s, entries }) => {
       const left = s.jobs.filter((j) => j.id !== id);

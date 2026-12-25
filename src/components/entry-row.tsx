@@ -17,7 +17,7 @@ export function EntryRow({ entry: e, note, sub, plain, last, walletId, money = p
   const [open, setOpen] = useState(false);
   const wallets = useStore((s) => s.wallets);
   const bill = useStore((s) => s.bills.find((b) => b.id === e.billId));
-  const wallet = wallets.find((w) => w.id === e.walletId)?.name ?? 'Deleted wallet';
+  const wallet = wallets.find((w) => w.id === e.walletId)?.name ?? (e.walletId ? 'Deleted wallet' : 'No wallet');
   const to = wallets.find((w) => w.id === e.toWalletId)?.name;
   const came = e.kind === 'income' || (!!walletId && e.toWalletId === walletId);
   const amount = plain || (e.kind === 'transfer' && !walletId) ? money(e.amount) : money(came ? e.amount : -e.amount, { sign: true });
@@ -27,7 +27,7 @@ export function EntryRow({ entry: e, note, sub, plain, last, walletId, money = p
     setOpen(false);
     const yes = await confirm({
       title: e.kind === 'expense' ? 'Delete this expense?' : 'Delete this entry?',
-      message: `${title}, ${money(e.amount)}, on ${longDate(new Date(e.date))}. The amount goes back to how ${wallet} was before.`,
+      message: `${title}, ${money(e.amount)}, on ${longDate(new Date(e.date))}. ${e.walletId ? `The amount goes back to how ${wallet} was before.` : 'Your wallets stay as they are.'}`,
       yes: 'Delete', no: 'Keep it',
     });
     if (!yes) return;

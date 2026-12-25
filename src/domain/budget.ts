@@ -55,6 +55,21 @@ export const reschedule = (job: Job, rule: Pick<PayRule, 'schedule' | 'payDays' 
   if (rule.schedule === job.schedule && rule.fridayBefore === job.fridayBefore && rule.payDays.join() === job.payDays.join()) return job;
   return { ...job, ...rule, moved: [], kept: { start: periodFor(now, job).key, until: dayKey(now) }, since: now.toISOString() };
 };
+/** Still in the cutoff the job was added in, with no pay from it yet. Until then a change is a correction, not a new schedule. */
+export const isNewJob = (job: Job, entries: Entry[], now: Date) => periodFor(now, job).start <= startOfDay(new Date(job.since)) && !entries.some((e) => e.jobId === job.id);
+/** Saves changed details of a job. A new job is worked out again as if it had been typed right the first time. */
+export const editJob = (data: Pick<Data, 'settings' | 'entries'>, old: Job, form: Job, now: Date): { job: Job; carried: Settings['carried']; entries: Entry[] } => {
+  const { settings, entries } = data;
+  // The name on past pay follows, unless the person changed that entry by hand.
+  const renamed = old.name === form.name ? entries : entries.map((e) => (e.jobId === old.id && e.title === old.name ? { ...e, title: form.name } : e));
+  if (!isNewJob(old, entries, now)) return { job: { ...reschedule(old, form, now), name: form.name, start: form.start, takeHome: form.takeHome, walletId: form.walletId }, carried: settings.carried, entries: renamed };
+  const joined = new Date(old.since);
+  const rule = form.schedule === old.schedule && form.fridayBefore === old.fridayBefore && form.payDays.join() === old.payDays.join() ? old : { moved: [], kept: undefined };
+  const job: Job = { ...form, id: old.id, since: old.since, moved: rule.moved, kept: rule.kept };
+  const { [partOfPay(old, joined).key]: was, ...carried } = settings.carried;
+  const part = partOfPay(job, joined);
+  return { job, carried: was === undefined ? settings.carried : { ...carried, [part.key]: part.amount }, entries: renamed };
+};
 /** Moves the next payday to another day, once or for every payday. Null when that day is already a payday. */
 export const movePayday = (job: Job, date: Date, every: boolean, now: Date): Job | null => {
   const next = paydays(now, job).find((p) => dayKey(p.date) === dayKey(nextPay(job, now)))!;

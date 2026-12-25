@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { balance, billsIn, forecast, goalBalance, mainJob, movePayday, moveRange, nextPay, nextPays, partOfPay, paydayEntries, periodFor, reschedule, summarize, totals } from './budget';
+import { balance, billsIn, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextPay, nextPays, partOfPay, paydayEntries, periodFor, reschedule, summarize, totals } from './budget';
+import type { Entry } from './types';
 import { addDays, dayKey, fromKey } from './dates';
 import { peso, showTyped, typeKey } from './money';
 import { joinRows, parseReceipt, parseSpoken, wordsToDigits, matchWallet } from './parse';
@@ -109,6 +110,26 @@ describe('jobs and paydays', () => {
     const r = moveRange(studio, now, false);
     expect([dayKey(r.from), dayKey(r.to)]).toEqual(['2026-12-22', '2027-01-14']);
     expect(dayKey(moveRange(studio, new Date(2026, 11, 30), false).from)).toBe('2026-12-31');
+  });
+  it('leaves every balance alone when a bill has no wallet', () => {
+    const paid: Entry = { id: 'n', kind: 'expense', title: 'Dues', amount: 900, category: 'bills', walletId: '', billId: 'b', date: now.toISOString() };
+    const after = [...data.entries, paid];
+    expect(totals(data.wallets, after)).toEqual(totals(data.wallets, data.entries));
+    expect(summarize({ ...data, entries: after }, now).spent).toBe(5050);
+  });
+  it('renames past pay with the job', () => {
+    const r = editJob(data, studio, { ...studio, name: 'Brightleaf Inc.' }, now);
+    expect([r.job.name, r.entries.filter((e) => e.jobId === studio.id).map((e) => e.title)]).toEqual(['Brightleaf Inc.', ['Brightleaf Inc.']]);
+  });
+  it('corrects a wrong first setup as if it was typed right', () => {
+    const wrong = { ...studio, payDays: [10, 25], takeHome: 2850, since: addDays(now, -1).toISOString() };
+    const part = partOfPay(wrong, addDays(now, -1));
+    const fresh = { ...data, entries: [], settings: { ...data.settings, jobs: [wrong], carried: { [part.key]: part.amount } } };
+    const { job, carried } = editJob(fresh, wrong, { ...wrong, payDays: [15, 30], takeHome: 28500 }, now);
+    const right = partOfPay({ ...studio }, addDays(now, -1));
+    expect(carried).toEqual({ [right.key]: right.amount });
+    expect(summarize({ ...fresh, settings: { ...fresh.settings, jobs: [job], carried } }, now).income).toBe(17100);
+    expect(job.kept).toBeUndefined();
   });
   it('plans only the rest of a cutoff joined partway', () => expect(partOfPay(studio, now)).toEqual({ key: 'j-studio:2026-12-15', amount: 15200 - 28500 }));
 });

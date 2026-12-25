@@ -26,9 +26,9 @@ export function BillRow({ bill, date, last, note, money = peso }: { bill: Bill; 
     <>
       <Row icon={bill.icon} title={bill.name} sub={longDate(date)} right={money(bill.amount)} note={note ?? (n < 0 ? 'Overdue' : inDays(n))} last={last} onPress={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} title={bill.name} sub={`Due ${longDate(date)}`}>
-        <Row icon="card" title={wallet?.name ?? 'No wallet'} sub="Paid from" right={money(bill.amount)} note="Every month" last />
+        <Row icon="card" title={wallet?.name ?? 'No wallet'} sub={wallet ? 'Paid from' : 'Balances stay the same'} right={money(bill.amount)} note="Every month" last />
         <View style={{ gap: 8 }}>
-          {wallet && <Button label="Mark as paid" onPress={pay} />}
+          <Button label="Mark as paid" onPress={pay} />
           <Button label="Edit bill" kind="soft" onPress={() => { setOpen(false); router.push({ pathname: '/bill', params: { id: bill.id } }); }} />
         </View>
       </Sheet>

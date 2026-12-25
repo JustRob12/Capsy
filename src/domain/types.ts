@@ -41,6 +41,7 @@ export type Bill = {
   icon: string;
   amount: number;
   dueDay: number;
+  /** Empty when no wallet is chosen: paying it is logged, but no balance changes. */
   walletId: string;
   paid: string[];
   /** Due dates before this day are ignored, so a new bill does not start out overdue. */

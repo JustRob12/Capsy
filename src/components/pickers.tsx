@@ -10,13 +10,18 @@ import { Icon } from './icon';
 import { Sheet } from './sheet';
 import { Button, IconTile, Press, ProviderTile, Round, Row, s, T, tap } from './ui';
 
-export function WalletSheet({ open, onClose, value, onPick, title = 'Choose a wallet', hide }: { open: boolean; onClose: () => void; value?: string; onPick: (id: string) => void; title?: string; hide?: string }) {
+export function WalletSheet({ open, onClose, value, onPick, title = 'Choose a wallet', hide, none }: { open: boolean; onClose: () => void; value?: string; onPick: (id: string) => void; title?: string; hide?: string; /** Offers going without a wallet, which picks an empty id. */ none?: string }) {
   const c = useColors();
   const wallets = useStore((x) => x.wallets).filter((w) => w.id !== hide);
   const entries = useStore((x) => x.entries);
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+        {!!none && (
+          <Row icon="close" title="No wallet" sub={none} last={!wallets.length} onPress={() => { onPick(''); onClose(); }}>
+            <View style={{ width: 20 }}>{!value && <Icon name="check" size={18} color={c.main} />}</View>
+          </Row>
+        )}
         {wallets.map((w, i) => (
           <Row key={w.id} tile={<ProviderTile provider={w.provider} />} title={w.name} sub={w.provider} right={peso(balance(w, entries))} last={i === wallets.length - 1} onPress={() => { onPick(w.id); onClose(); }}>
             <View style={{ width: 20 }}>{w.id === value && <Icon name="check" size={18} color={c.main} />}</View>

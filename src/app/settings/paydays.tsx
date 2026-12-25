@@ -22,6 +22,7 @@ export default function Paydays() {
             <IconTile name="briefcase" />
             <View style={{ flex: 1 }}><T t="headline" numberOfLines={1}>{job.name}</T>{!!job.start && <T t="foot" c="slateDeep">Since {monthYear(fromKey(job.start))}</T>}</View>
             {job.id === main.id && <MainBadge />}
+            <T t="subStrong" c="deep">Edit</T>
           </Press>
           <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
             <Row title="Next payday" right={longDate(nextPay(job, now))} chevron onPress={() => router.push({ pathname: '/payday', params: { job: job.id } })} />
