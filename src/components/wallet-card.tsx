@@ -1,13 +1,12 @@
 import { useIsFocused } from 'expo-router/react-navigation';
 import { memo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
 import { peso } from '@/domain/money';
 import { walletLabel, type Wallet } from '@/domain/types';
 import { useStreak } from '@/store';
 import { onColor, useColors } from '@/theme';
 import { Icon } from './icon';
-import { Kin, type Pose } from './kin';
+import { KinLounge } from './kin-lounge';
 import { Press, ProviderTile, s, T } from './ui';
 
 /** The chosen colour with a soft white glow in the bottom right corner. One small picture is shared by every card, so a page full of wallets opens quickly. */
@@ -85,19 +84,17 @@ export const WalletBar = memo(function WalletBar({ wallet: w, sub, amount, onOpe
   );
 });
 
-const KIN = 118;
 /** Room above the card that the capsule needs, so it stays clear of the buttons at the top of the page. */
 export const KIN_ROOM = 106;
-/** The capsule standing on the edge of the card that follows. It takes no room of its own. */
-export function CardKin({ pose, hidden, right = 46 }: { pose: Pose; hidden?: boolean; right?: number }) {
+/** The capsule lying behind the card that follows, so cards slide in front of it. It takes no room of its own. */
+export function CardKin({ hidden }: { hidden?: boolean }) {
   const focused = useIsFocused();
   const streak = useStreak();
-  const shown = hidden ? 'hide' : pose;
   return (
-    <View pointerEvents="box-none" style={{ height: 0, zIndex: 1 }}>
-      <Animated.View key={shown} entering={FadeIn.duration(220)} style={{ position: 'absolute', right, top: -KIN * 0.915 }}>
-        <Kin size={KIN} pose={shown} level={streak.level} count={streak.count} still={!focused} />
-      </Animated.View>
+    <View pointerEvents="box-none" style={{ height: 0 }}>
+      <View style={{ position: 'absolute', right: -10, top: -110 }}>
+        <KinLounge hidden={hidden} level={streak.level} count={streak.count} still={!focused} />
+      </View>
     </View>
   );
 }

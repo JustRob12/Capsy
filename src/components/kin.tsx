@@ -6,7 +6,7 @@ import { TYPE } from '@/theme';
 import { HOP, SLOW } from '@/motion';
 import { bump } from './ui';
 
-export type Pose = 'wave' | 'happy' | 'low' | 'listen' | 'hide' | 'sleep' | 'coin';
+export type Pose = 'wave' | 'happy' | 'low' | 'listen' | 'hide' | 'sleep';
 const HANG = 'M116 226 C88 238 84 262 88 280';
 const UP = 'M116 214 C88 200 74 174 70 146';
 const WAVE = 'M116 220 C88 208 72 182 66 156';
@@ -61,8 +61,8 @@ export function Kin({ size = 160, pose = 'wave', level = 0, count = 0, onColor =
   const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   const layer = { position: 'absolute', left: 0, top: 0, width: size, height: size } as const;
   const art = { width: size, height: size, viewBox: '0 0 400 400' };
-  const moving = mood === 'wave' || mood === 'happy' || mood === 'coin';
-  const glad = mood === 'happy' || mood === 'coin';
+  const moving = mood === 'wave' || mood === 'happy';
+  const glad = mood === 'happy';
   const leftArm = mood === 'happy' ? UP : WAVE;
 
   return (
@@ -100,7 +100,7 @@ export function Kin({ size = 160, pose = 'wave', level = 0, count = 0, onColor =
         </View>
         {moving && (
           <Animated.View style={[layer, { transformOrigin: '29% 54%' }, wave]}>
-            <Svg {...art}><Path d={leftArm} stroke={limb} strokeWidth={18} {...line} /><Ellipse cx={mood === 'happy' ? 70 : 65} cy={mood === 'happy' ? 142 : 152} rx={15} ry={15} fill={hand} />{mood === 'coin' && <><Ellipse cx={56} cy={118} rx={30} ry={30} fill="#FF954D" /><Ellipse cx={56} cy={118} rx={23} ry={23} fill="#FFB988" /><Path d="M51 131 V106 H58 A7.5 7.5 0 0 1 58 121 H51 M44 110 H69 M44 116.5 H69" stroke="#FFFFFF" strokeWidth={4.5} {...line} /></>}</Svg>
+            <Svg {...art}><Path d={leftArm} stroke={limb} strokeWidth={18} {...line} /><Ellipse cx={mood === 'happy' ? 70 : 65} cy={mood === 'happy' ? 142 : 152} rx={15} ry={15} fill={hand} /></Svg>
           </Animated.View>
         )}
         {mood === 'happy' && (

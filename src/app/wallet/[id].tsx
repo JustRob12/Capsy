@@ -57,7 +57,7 @@ export default function WalletDetail() {
           <Rolling t="large" value={peso(w.credit ? Math.abs(have) : have)} hidden={hidden} fit={width - 190} />
           <T t="foot" c="slateDeep" numberOfLines={1} style={{ maxWidth: width - 180 }}>{hidden ? 'Amounts are hidden' : came ? `${w.credit ? 'Paid' : 'Added'} ${peso(came)} this ${word}` : `Nothing ${w.credit ? 'paid' : 'added'} this ${word}`}</T>
         </View>
-        <CardKin pose="wave" hidden={hidden} right={20} />
+        <CardKin hidden={hidden} />
         <WalletStrip wallet={w} />
       </Animated.View>
       <Animated.View entering={enter(1)} style={{ flexDirection: 'row', justifyContent: 'space-evenly', paddingTop: 6 }}>

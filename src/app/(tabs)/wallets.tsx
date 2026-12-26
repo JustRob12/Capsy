@@ -12,10 +12,11 @@ import type { Settings, Wallet, WalletType } from '@/domain/types';
 import { useBalances, useMoney, useNow, useStore } from '@/store';
 import { useColors } from '@/theme';
 
+/** Cards stay solid, because the capsule lies behind them. */
 function Slide({ i, x, step, width, children }: { i: number; x: SharedValue<number>; step: number; width: number; children: React.ReactNode }) {
   const a = useAnimatedStyle(() => {
     const d = Math.abs(x.value / step - i);
-    return { transform: [{ scale: interpolate(d, [0, 1], [1, 0.93], Extrapolation.CLAMP) }], opacity: interpolate(d, [0, 1, 2], [1, 0.92, 0.7], Extrapolation.CLAMP) };
+    return { transform: [{ scale: interpolate(d, [0, 1], [1, 0.93], Extrapolation.CLAMP) }] };
   });
   return <Animated.View style={[{ width }, a]}>{children}</Animated.View>;
 }
@@ -82,7 +83,7 @@ export default function Wallets() {
           <Rolling t="large" value={peso(t.net)} hidden={hidden} fit={width - 200} />
           <T t="foot" c="slateDeep" numberOfLines={1} style={{ maxWidth: width - 190 }}>{hidden ? 'Amounts are hidden' : totalNote(t, wallets.length, money)}</T>
         </View>
-        <CardKin pose="coin" hidden={hidden} />
+        <CardKin hidden={hidden} />
         {!wallets.length ? (
           <Empty icon="card" title="Where is your money?" text="Add your bank, GCash, Maya or the cash in your pocket." action="Add a wallet" onAction={add} />
         ) : (
