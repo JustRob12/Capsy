@@ -1,5 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
@@ -13,6 +12,7 @@ import { photoUri } from '@/services/photos';
 import { alpha, TYPE, useColors, type Colors, type TypeName } from '@/theme';
 import { Icon, type IconName } from './icon';
 import { calm, QUICK, SOFT, SPRING } from '@/motion';
+import { LogoImage } from './logo-image';
 import { LOGOS } from './logos';
 
 /** Items slide in one after another. Long lists stop adding delay so nothing feels slow. */
@@ -102,7 +102,7 @@ export function ProviderTile({ provider, size = 42, light, logo }: { provider: s
   const c = useColors();
   const picture = logo ? { uri: photoUri(logo) } : LOGOS[providerFor(provider).name];
   // A thin edge keeps a logo apart from a card or a row of the same color.
-  if (picture) return <View style={{ width: size, height: size, borderRadius: size * 0.31, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: light ? 1.5 : StyleSheet.hairlineWidth, borderColor: light ? '#FFFFFF' : c.line }}><Image source={picture} style={{ flex: 1 }} contentFit="cover" /></View>;
+  if (picture) return <View style={{ width: size, height: size, borderRadius: size * 0.31, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: light ? 1.5 : StyleSheet.hairlineWidth, borderColor: light ? '#FFFFFF' : c.line }}><LogoImage source={picture} /></View>;
   const p = providerFor(provider);
   const n = [...p.mark].length;
   return (

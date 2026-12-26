@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import { providerFor } from '@/domain/catalog';
 import type { Bill } from '@/domain/types';
 import { useColors } from '@/theme';
+import { LogoImage } from './logo-image';
 import { LOGOS } from './logos';
 import { SUB_LOGOS } from './sub-logos';
 import { IconTile } from './ui';
@@ -11,7 +11,7 @@ import { IconTile } from './ui';
 export function ServiceTile({ service, icon, size = 42, logo = service ? SUB_LOGOS[service] : undefined }: { service?: string; icon: string; size?: number; logo?: number }) {
   const c = useColors();
   if (!logo) return <IconTile name={icon} size={size} />;
-  return <View style={{ width: size, height: size, borderRadius: size * 0.31, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: StyleSheet.hairlineWidth, borderColor: c.line }}><Image source={logo} style={{ flex: 1 }} contentFit="cover" /></View>;
+  return <View style={{ width: size, height: size, borderRadius: size * 0.31, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: StyleSheet.hairlineWidth, borderColor: c.line }}><LogoImage source={logo} /></View>;
 }
 /** Finds the logo of the place an installment is paid to, from what the person typed. */
 export const lenderLogo = (to = ''): number | undefined => {
