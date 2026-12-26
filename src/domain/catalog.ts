@@ -25,6 +25,8 @@ const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '').rep
 /** Finds the bank for a name, also when it is typed by hand, such as "Maribank" or "gcash". */
 export const providerFor = (name: string): Provider =>
   PROVIDERS.find((p) => plain(p.name) === plain(name)) ?? (name === 'Cash' ? CASH : { name, mark: (name.trim()[0] ?? '?').toUpperCase(), color: '#5F6162', card: '#125E8A', type: 'Personal', note: 'Your own' });
+/** A place the person named, which is not on the list of banks. */
+export const isOwn = (name: string) => { const p = providerFor(name); return p !== CASH && !PROVIDERS.includes(p); };
 
 export type Category = { id: CategoryId; name: string; icon: string };
 export const CATEGORIES: Category[] = [

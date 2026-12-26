@@ -8,12 +8,13 @@ import { LOGOS } from '@/components/logos';
 import { QrAdder } from '@/components/qr';
 import { Sheet } from '@/components/sheet';
 import { Slider } from '@/components/slider';
-import { Button, Card, cheer, Chip, enter, Field, Press, Row, s, Screen, Segmented, T, Toggle } from '@/components/ui';
+import { Button, Card, cheer, Chip, enter, Field, Press, ProviderTile, Row, s, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Glow, WalletCard } from '@/components/wallet-card';
 import { balance } from '@/domain/budget';
-import { providerFor } from '@/domain/catalog';
+import { isOwn, providerFor } from '@/domain/catalog';
 import { showTyped, toNumber } from '@/domain/money';
 import type { WalletType } from '@/domain/types';
+import { askBank } from '@/services/pick-bank';
 import { pickPhoto, removePhoto } from '@/services/photos';
 import { useStore } from '@/store';
 import { SPRING } from '@/motion';
@@ -38,14 +39,18 @@ export default function NewWallet() {
   const { wallets, entries, settings } = useStore();
   const old = wallets.find((w) => w.id === p.id);
   const [own, setOwn] = useState(old?.provider ?? p.provider ?? '');
-  const other = p.other === '1';
-  const provider = other ? (own.trim() ? providerFor(own.trim()).name : 'My wallet') : (old?.provider ?? p.provider ?? 'Cash');
+  const [bank, setBank] = useState(old?.provider ?? p.provider ?? 'Cash');
+  const [other, setOther] = useState(old ? isOwn(old.provider) : p.other === '1');
+  const provider = other ? (own.trim() ? providerFor(own.trim()).name : 'My wallet') : bank;
+  const cash = provider === 'Cash';
   const known = providerFor(provider);
-  const [type, setType] = useState<WalletType>(old?.type ?? ((p.type as WalletType) || known.type));
+  const [type, setType] = useState<WalletType>((old ? old.credit : p.credit === '1') ? 'Bank' : (old?.type ?? ((p.type as WalletType) || known.type)));
   const [name, setName] = useState(old && old.name !== old.provider ? old.name : '');
   const [purpose, setPurpose] = useState(old?.sub ?? '');
   const [last4, setLast4] = useState(old?.last4 ?? '');
-  const [credit, setCredit] = useState(old?.credit ?? p.credit === '1');
+  const [card, setCredit] = useState(old?.credit ?? p.credit === '1');
+  // Only a bank gives credit cards, so choosing another type turns it off.
+  const credit = card && type === 'Bank';
   const [dueDay, setDueDay] = useState(old?.dueDay ? String(old.dueDay) : '');
   const [amount, setAmount] = useState(old ? String(Math.abs(balance(old, entries))) : '');
   const [qr, setQr] = useState(old?.qr);
@@ -68,13 +73,25 @@ export default function NewWallet() {
     setSheet(undefined);
     try { const p = await pickPhoto([1, 1]); if (p) swap(p); } catch { toast('That picture could not be added'); }
   };
+  const changeBank = async () => {
+    const next = await askBank(provider, credit);
+    if (!next) return;
+    const to = providerFor(next.name || 'My wallet');
+    setOther(next.own);
+    if (next.own) setOwn(next.name);
+    else { setBank(next.name); setType(credit ? 'Bank' : to.type); }
+    // A color the person chose stays. The color of the old bank does not.
+    if (color === known.card) setColor(to.card);
+    // The code pays into the old account, so it can't stay on another bank.
+    if (to.name !== provider) setQr(to.name === old?.provider ? old.qr : undefined);
+  };
   const save = () => {
     if (old?.logo && old.logo !== logo) removePhoto(old.logo);
     const st = useStore.getState();
     const due = Math.min(31, Math.max(0, Number(dueDay) || 0)) || undefined;
-    const fields = { provider, name: shownName, sub: shownSub, type, color, last4: last4 || undefined, credit: credit || undefined, dueDay: credit ? due : undefined, qr: credit ? undefined : qr, logo };
+    const fields = { provider, name: shownName, sub: shownSub, type, color, last4: (!cash && last4) || undefined, credit: credit || undefined, dueDay: credit ? due : undefined, qr: credit || cash ? undefined : qr, logo };
     if (old) {
-      st.updateWallet(old.id, { ...fields, ...(touched && { opening: old.opening + value - balance(old, entries) }) });
+      st.updateWallet(old.id, { ...fields, ...((touched || credit !== !!old.credit) && { opening: old.opening + value - balance(old, entries) }) });
       router.back();
       toast('Wallet saved');
       return;
@@ -88,20 +105,26 @@ export default function NewWallet() {
   };
   return (
     <Screen title={old ? 'Edit wallet' : credit ? 'New credit card' : 'New wallet'} left="close" footer={<Button label={old ? 'Save wallet' : credit ? 'Add credit card' : 'Create wallet'} disabled={other && !own.trim()} onPress={save} />}>
-      <Animated.View entering={enter(0)}><WalletCard wallet={{ provider, name: shownName, sub: shownSub || (old ? '' : 'Subtitle'), last4, color: paint, credit, logo, qr: credit ? undefined : qr }} balance={value} /></Animated.View>
+      <Animated.View entering={enter(0)}><WalletCard wallet={{ provider, name: shownName, sub: shownSub || (old ? '' : 'Subtitle'), last4: cash ? undefined : last4, color: paint, credit, logo, qr: credit || cash ? undefined : qr }} balance={value} /></Animated.View>
+      {old && (
+        <Card i={1} pad={2} style={{ paddingHorizontal: 16 }}>
+          <Row tile={<ProviderTile provider={provider} />} title={provider} sub={known.note} right="Change" rightColor={c.deep} chevron last onPress={changeBank} />
+        </Card>
+      )}
+      {!!old?.qr && !qr && !credit && <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>{`The QR code will be removed when you save, because it belongs to your ${old.provider} account.`}</T>}
       <Animated.View entering={enter(1)}><Segmented<WalletType> items={[{ value: 'Bank', label: 'Bank' }, { value: 'E-bank', label: 'E-bank' }, { value: 'Personal', label: 'Personal' }]} value={type} onChange={setType} /></Animated.View>
       <Card i={2} pad={2} style={{ paddingHorizontal: 16 }}>
         {other && <Field label="Bank or place" placeholder="ex. Pag-IBIG" value={own} onChangeText={setOwn} maxLength={20} />}
-        {!other && <Field label="Name" placeholder={`ex. ${provider}`} value={name} onChangeText={setName} maxLength={24} />}
+        {(!other || !!old) && <Field label="Name" placeholder={`ex. ${provider}`} value={name} onChangeText={setName} maxLength={24} />}
         <Field label="Subtitle" placeholder={credit ? 'ex. credit card' : 'ex. travel'} value={purpose} onChangeText={setPurpose} maxLength={24} last />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 6 }}>{PURPOSES.map((x) => <Chip key={x} small bg={c.page} label={x} on={purpose.trim().toLowerCase() === x.toLowerCase()} onPress={() => setPurpose(purpose === x ? '' : x)} />)}</ScrollView>
         <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />
-        <Field label={credit ? 'You owe now' : old ? 'Balance' : 'Starting balance'} prefix="₱" placeholder="ex. 5,000" keyboardType="decimal-pad" maxLength={13} value={amount ? showTyped(amount.replace(/,/g, '')) : ''} onChangeText={(t) => { setTouched(true); setAmount(t.replace(/[^\d.]/g, '')); }} last={provider === 'Cash'} />
-        {provider !== 'Cash' && <Field label="Last 4 digits" placeholder="ex. 1234" keyboardType="number-pad" maxLength={4} value={last4} onChangeText={(t) => setLast4(t.replace(/\D/g, ''))} />}
-        {type === 'Bank' && <Row title="Credit card" sub="Counts as money you owe" last={!credit && provider === 'Cash'}><Toggle label="Credit card" value={credit} onChange={setCredit} /></Row>}
+        <Field label={credit ? 'You owe now' : old ? 'Balance' : 'Starting balance'} prefix="₱" placeholder="ex. 5,000" keyboardType="decimal-pad" maxLength={13} value={amount ? showTyped(amount.replace(/,/g, '')) : ''} onChangeText={(t) => { setTouched(true); setAmount(t.replace(/[^\d.]/g, '')); }} last={cash} />
+        {!cash && <Field label="Last 4 digits" placeholder="ex. 1234" keyboardType="number-pad" maxLength={4} value={last4} onChangeText={(t) => setLast4(t.replace(/\D/g, ''))} />}
+        {type === 'Bank' && <Row title="Credit card" sub="Counts as money you owe" last={!credit && cash}><Toggle label="Credit card" value={credit} onChange={setCredit} /></Row>}
         {type === 'Bank' && credit && <Field label="Due day each month" placeholder="ex. 6" keyboardType="number-pad" maxLength={2} value={dueDay} onChangeText={(t) => setDueDay(t.replace(/\D/g, ''))} />}
-        {provider !== 'Cash' && !credit && <Row title="QR code" right={qr ? 'Added' : undefined} hint="Optional" chevron onPress={() => setSheet('qr')} />}
-        {provider !== 'Cash' && <Row title="Logo" right={logo ? 'Your picture' : LOGOS[known.name] ? provider : 'Optional'} chevron last onPress={() => (logo ? setSheet('logo') : pick())} />}
+        {!cash && !credit && <Row title="QR code" right={qr ? 'Added' : undefined} hint="Optional" chevron onPress={() => setSheet('qr')} />}
+        {!cash && <Row title="Logo" right={logo ? 'Your picture' : LOGOS[known.name] ? provider : 'Optional'} chevron last onPress={() => (logo ? setSheet('logo') : pick())} />}
       </Card>
       <Card i={3} style={{ gap: 12 }}>
         <View style={s.between}><T t="headline">Card color</T><T t="sub" c="slateDeep">{presets.find((x) => x.color === color)?.name ?? 'Custom'}</T></View>

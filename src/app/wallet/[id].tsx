@@ -76,7 +76,7 @@ export default function WalletDetail() {
       <QrAdder open={sheet === 'qr'} onClose={() => setSheet(undefined)} onSave={(qr) => { useStore.getState().updateWallet(id, { qr }); toast('QR code saved'); }} />
       <Sheet open={sheet === 'more'} onClose={() => setSheet(undefined)} title={walletLabel(w)}>
         <View>
-          <Row icon="pencil" title="Edit wallet" sub="Name, subtitle, logo, color and card digits" onPress={() => { setSheet(undefined); router.push({ pathname: '/wallet/new', params: { id } }); }} />
+          <Row icon="pencil" title="Edit wallet" sub="Bank, name, logo, color and more" onPress={() => { setSheet(undefined); router.push({ pathname: '/wallet/new', params: { id } }); }} />
           {!w.credit && <Row icon="briefcase" title="Pay goes here" sub={paidHere.length ? `From ${paidHere.map((j) => j.name).join(' and ')}` : 'Choose it in Jobs and paydays'} onPress={() => { setSheet(undefined); router.push('/settings/paydays'); }}>{paidHere.length > 0 && <Icon name="check" size={18} color="#1F7A4D" />}</Row>}
           <Row icon="trash" title="Delete wallet" sub="You will be asked first" last onPress={remove} />
         </View>
