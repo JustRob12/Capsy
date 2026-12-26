@@ -27,7 +27,7 @@ export default function Budgets() {
     <Screen title="Budgets" left="close" footer={<Button label="Save budgets" onPress={save} />}>
       <Animated.View entering={enter(0)} style={{ gap: 4, paddingHorizontal: 4 }}><T t="large">How much each {periodWord(settings)}?</T><T c={sum.hasJob && room < 0 ? 'over' : 'slateDeep'}>{!sum.hasJob ? `These budgets add up to ${peso(total)} a month.` : room < 0 ? `This is ${peso(-room)} more than you have after bills.` : `${peso(room)} is still free after bills and these budgets.`}</T></Animated.View>
       <Card i={1} pad={4} style={{ paddingHorizontal: 16 }}>
-        {list.map((x, i) => <View key={x.id} style={[s.row, { minHeight: 62 }]}><IconTile name={x.icon} /><View style={{ flex: 1 }}><Field label={x.name} prefix="₱" placeholder="No limit" keyboardType="decimal-pad" maxLength={10} value={v[x.id] ? showTyped(v[x.id]!) : ''} onChangeText={(t) => setV({ ...v, [x.id]: t.replace(/[^\d.]/g, '') })} last={i === list.length - 1} /></View></View>)}
+        {list.map((x, i) => <View key={x.id} style={[s.row, { minHeight: 62 }]}><IconTile name={x.icon} /><View style={{ flex: 1 }}><Field label={x.name} prefix="₱" placeholder="ex. 3,000" keyboardType="decimal-pad" maxLength={10} value={v[x.id] ? showTyped(v[x.id]!) : ''} onChangeText={(t) => setV({ ...v, [x.id]: t.replace(/[^\d.]/g, '') })} last={i === list.length - 1} /></View></View>)}
       </Card>
     </Screen>
   );

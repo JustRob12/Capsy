@@ -60,7 +60,7 @@ export function PaydayPicker({ value: v, onChange }: { value: Pay; onChange: (p:
       <Card pad={4} style={{ paddingHorizontal: 16 }}>
         <View style={s.row}>
           <IconTile name="peso" />
-          <View style={{ flex: 1 }}><Field label="Take-home pay" prefix="₱" placeholder="₱0" keyboardType="decimal-pad" maxLength={11} value={v.takeHome ? showTyped(String(v.takeHome)) : ''} onChangeText={(t) => onChange({ ...v, takeHome: toNumber(t) })} last /></View>
+          <View style={{ flex: 1 }}><Field label="Take-home pay" prefix="₱" placeholder="ex. 28,500" keyboardType="decimal-pad" maxLength={11} value={v.takeHome ? showTyped(String(v.takeHome)) : ''} onChangeText={(t) => onChange({ ...v, takeHome: toNumber(t) })} last /></View>
         </View>
         {v.schedule !== 'weekly' && (
           <Animated.View layout={layout}><Row icon="repeat" title="If payday is a weekend" sub={v.fridayBefore ? 'Use the Friday before' : 'Keep the same date'} last><Toggle label="Use the Friday before a weekend" value={v.fridayBefore} onChange={(fridayBefore) => onChange({ ...v, fridayBefore })} /></Row></Animated.View>

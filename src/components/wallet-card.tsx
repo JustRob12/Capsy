@@ -1,92 +1,103 @@
-import { useId } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useIsFocused } from 'expo-router/react-navigation';
+import { memo } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { peso } from '@/domain/money';
-import type { Wallet } from '@/domain/types';
-import { mix, onColor, useColors } from '@/theme';
+import { walletLabel, type Wallet } from '@/domain/types';
+import { useStreak } from '@/store';
+import { onColor, useColors } from '@/theme';
 import { Icon } from './icon';
-import { QrCode } from './qr';
-import { Press, ProviderTile, Rolling, s, T } from './ui';
+import { Kin, type Pose } from './kin';
+import { Press, ProviderTile, s, T } from './ui';
 
-const STOPS = [[0, 0.94], [0.15, 0.8], [0.32, 0.55], [0.5, 0.3], [0.68, 0.12], [0.85, 0.03], [1, 0]];
-/** The chosen colour with a soft white glow in the bottom right corner. */
+/** The chosen colour with a soft white glow in the bottom right corner. One small picture is shared by every card, so a page full of wallets opens quickly. */
 export function Glow({ color, radius = 24, strength = 1 }: { color: string; radius?: number; /** Less than 1 keeps text in that corner easy to read. */ strength?: number }) {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
     <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden', backgroundColor: color }]}>
-      <Svg width="100%" height="100%">
-        <Defs>
-          <RadialGradient id={id} cx="104%" cy="108%" r="92%" rx="72%" ry="118%" fx="104%" fy="108%" gradientUnits="objectBoundingBox">
-            {STOPS.map(([at, w]) => <Stop key={at} offset={at} stopColor={mix(color, '#FFFFFF', w * strength)} />)}
-          </RadialGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${id})`} />
-      </Svg>
+      <Image source={require('@/assets/glow.png')} fadeDuration={0} resizeMode="stretch" style={{ width: '100%', height: '100%', opacity: strength }} />
     </View>
   );
 }
 
-export function WalletCard({ wallet, balance, hidden, height = 200, width, onQr }: { onQr?: () => void; wallet: Pick<Wallet, 'provider' | 'name' | 'last4' | 'color' | 'credit' | 'qr' | 'logo'>; balance: number; hidden?: boolean; height?: number; width?: number }) {
+const HIDDEN = '₱••••';
+type Shown = Pick<Wallet, 'provider' | 'name' | 'sub' | 'last4' | 'color' | 'credit' | 'qr' | 'logo'>;
+function Head({ wallet, size = 34 }: { wallet: Shown; size?: number }) {
   const fg = onColor(wallet.color);
   return (
-    <View accessible={!wallet.qr} accessibilityLabel={`${wallet.name}, ${wallet.provider}, ${hidden ? 'balance hidden' : peso(balance)}`} style={{ height, width, borderRadius: 24, padding: 20, justifyContent: 'space-between', boxShadow: '0 8px 22px rgba(26,28,30,0.18)', backgroundColor: wallet.color }}>
-      <Glow color={wallet.color} />
-      <View style={[s.between, { gap: 10 }]}>
-        <ProviderTile provider={wallet.provider} logo={wallet.logo} size={42} light />
-        <View style={{ flex: 1 }}>
-          <T t="headline" color={fg} numberOfLines={1}>{wallet.provider}</T>
-          {wallet.name !== wallet.provider && <T t="footStrong" color={fg} numberOfLines={1}>{wallet.name}</T>}
-        </View>
-        {!!wallet.last4 && <T t="footStrong" color={fg}>•••• {wallet.last4}</T>}
+    <View style={[s.between, { gap: 10 }]}>
+      <ProviderTile provider={wallet.provider} logo={wallet.logo} size={size} light />
+      <View style={{ flex: 1 }}>
+        <T t="headline" color={fg} numberOfLines={1}>{wallet.name}</T>
+        {!!wallet.sub && <T t="foot" color={fg} numberOfLines={1}>{wallet.sub}</T>}
       </View>
-      <View>
-        <T t="footStrong" color={fg}>{wallet.credit ? 'You owe' : 'Balance'}</T>
-        <Rolling t="large" value={peso(wallet.credit ? Math.abs(balance) : balance)} color={fg} hidden={hidden} fit={wallet.qr ? 200 : 260} />
-      </View>
-      {wallet.qr && <Press onPress={onQr} disabled={!onQr} scale={0.9} accessibilityLabel={`Show the QR code of ${wallet.name}`} style={{ position: 'absolute', right: 20, bottom: 20, padding: 8, borderRadius: 16, backgroundColor: '#FFFFFF', boxShadow: '0 3px 10px rgba(0,0,0,0.14)' }}><QrCode data={wallet.qr.data} size={52} /></Press>}
+      {!!wallet.last4 && <T t="footStrong" color={fg}>•••• {wallet.last4}</T>}
     </View>
   );
 }
 
-type Small = { wallet: Wallet; sub: string; amount: string; onPress: () => void };
-/** Half as wide as the page, in the wallet's color. */
-export function WalletSquare({ wallet: w, sub, amount, onPress, onQr }: Small & { onQr: () => void }) {
+/** The bank card. Its amount is plain text, because rolling digits on every card made Wallets slow to open. */
+export const WalletCard = memo(function WalletCard({ wallet, balance, hidden, height = 150, onQr }: { onQr?: () => void; wallet: Shown; balance: number; hidden?: boolean; height?: number }) {
+  const fg = onColor(wallet.color);
+  const amount = hidden ? HIDDEN : peso(wallet.credit ? Math.abs(balance) : balance);
+  return (
+    <View accessible={!wallet.qr} accessibilityLabel={`${walletLabel(wallet)}, ${hidden ? 'balance hidden' : peso(balance)}`} style={{ height, borderRadius: 22, padding: 14, paddingBottom: 12, justifyContent: 'space-between' }}>
+      <Glow color={wallet.color} radius={22} />
+      <Head wallet={wallet} />
+      <View style={{ paddingRight: wallet.qr ? 44 : 0 }}>
+        <T t="foot" color={fg}>{wallet.credit ? 'You owe' : 'Balance'}</T>
+        <T t={height > 130 ? 'large' : 'title'} color={fg} numberOfLines={1} adjustsFontSizeToFit>{amount}</T>
+      </View>
+      {wallet.qr && <Press onPress={onQr} disabled={!onQr} scale={0.9} hitSlop={8} accessibilityLabel={`Show the QR code of ${walletLabel(wallet)}`} style={[s.center, { position: 'absolute', right: 14, bottom: 14, width: 34, height: 34, borderRadius: 11, backgroundColor: '#FFFFFF' }]}><Icon name="qr" size={18} color="#232526" /></Press>}
+    </View>
+  );
+});
+/** Only the top of the card, for the page of one wallet. */
+export function WalletStrip({ wallet }: { wallet: Shown }) {
+  return <View style={{ height: 64, borderRadius: 20, paddingHorizontal: 14, justifyContent: 'center' }}><Glow color={wallet.color} radius={20} /><Head wallet={wallet} size={38} /></View>;
+}
+
+type Small = { wallet: Wallet; sub: string; amount: string; onOpen: (id: string) => void };
+/** A small container in the wallet's color, three to a row. */
+export const WalletSquare = memo(function WalletSquare({ wallet: w, sub, amount, onOpen }: Small) {
   const fg = onColor(w.color);
   return (
-    <Press scale={0.96} onPress={onPress} style={{ borderRadius: 24, height: 148, padding: 14, justifyContent: 'space-between' }}>
-      <Glow color={w.color} strength={0.6} />
-      <View style={s.between}>
-        <ProviderTile provider={w.provider} logo={w.logo} size={38} light />
-        {w.qr && <Press onPress={onQr} scale={0.88} hitSlop={8} accessibilityLabel={`Show the QR code of ${w.name}`} style={[s.center, { width: 32, height: 32, borderRadius: 11, backgroundColor: '#FFFFFF' }]}><Icon name="qr" size={17} color="#232526" /></Press>}
-      </View>
+    <Press scale={0.96} onPress={() => onOpen(w.id)} accessibilityLabel={`${walletLabel(w)}, ${amount}`} style={{ borderRadius: 20, height: 116, padding: 11, justifyContent: 'space-between' }}>
+      <Glow color={w.color} radius={20} strength={0.55} />
+      <ProviderTile provider={w.provider} logo={w.logo} size={30} light />
       <View>
         <T t="subStrong" color={fg} numberOfLines={1}>{w.name}</T>
-        <T t="foot" color={fg} numberOfLines={1}>{sub}</T>
-        <T t="title" color={fg} numberOfLines={1} adjustsFontSizeToFit style={{ marginTop: 3 }}>{amount}</T>
+        {!!sub && <T t="foot" color={fg} numberOfLines={1}>{sub}</T>}
+        <T t="amount" color={fg} numberOfLines={1} adjustsFontSizeToFit>{amount}</T>
       </View>
     </Press>
   );
-}
+});
 /** One line in the wallet's color. */
-export function WalletBar({ wallet: w, sub, amount, onPress }: Small) {
+export const WalletBar = memo(function WalletBar({ wallet: w, sub, amount, onOpen }: Small) {
   const fg = onColor(w.color);
   return (
-    <Press scale={0.98} onPress={onPress} style={[s.row, { borderRadius: 22, minHeight: 72, paddingHorizontal: 14 }]}>
-      <Glow color={w.color} radius={22} strength={0.25} />
-      <WalletTile wallet={w} light />
-      <View style={{ flex: 1 }}><T t="headline" color={fg} numberOfLines={1}>{w.name}</T><T t="foot" color={fg} numberOfLines={1}>{sub}</T></View>
+    <Press scale={0.98} onPress={() => onOpen(w.id)} style={[s.row, { borderRadius: 18, height: 56, paddingHorizontal: 11 }]}>
+      <Glow color={w.color} radius={18} strength={0.25} />
+      <ProviderTile provider={w.provider} logo={w.logo} size={34} light />
+      <View style={{ flex: 1 }}><T t="headline" color={fg} numberOfLines={1}>{w.name}</T>{!!sub && <T t="foot" color={fg} numberOfLines={1}>{sub}</T>}</View>
       <T t="amount" color={fg}>{amount}</T>
     </Press>
   );
-}
+});
 
-/** The logo for a list, with a small mark when the wallet has a QR code. */
-export function WalletTile({ wallet, light }: { wallet: Wallet; light?: boolean }) {
-  const c = useColors();
+const KIN = 118;
+/** Room above the card that the capsule needs, so it stays clear of the buttons at the top of the page. */
+export const KIN_ROOM = 106;
+/** The capsule standing on the edge of the card that follows. It takes no room of its own. */
+export function CardKin({ pose, hidden, right = 46 }: { pose: Pose; hidden?: boolean; right?: number }) {
+  const focused = useIsFocused();
+  const streak = useStreak();
+  const shown = hidden ? 'hide' : pose;
   return (
-    <View>
-      <ProviderTile provider={wallet.provider} logo={wallet.logo} light={light} />
-      {wallet.qr && <View accessibilityLabel="Has a QR code" style={[s.center, { position: 'absolute', right: -5, bottom: -5, width: 21, height: 21, borderRadius: 7, backgroundColor: c.card }]}><Icon name="qr" size={13} color={c.ink} /></View>}
+    <View pointerEvents="box-none" style={{ height: 0, zIndex: 1 }}>
+      <Animated.View key={shown} entering={FadeIn.duration(220)} style={{ position: 'absolute', right, top: -KIN * 0.915 }}>
+        <Kin size={KIN} pose={shown} level={streak.level} count={streak.count} still={!focused} />
+      </Animated.View>
     </View>
   );
 }

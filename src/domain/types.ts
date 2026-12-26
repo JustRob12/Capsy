@@ -7,7 +7,10 @@ export type WalletQr = { data: string; name?: string; added: string };
 export type Wallet = {
   id: string;
   provider: string;
+  /** The title on the card, usually the name of the bank. */
   name: string;
+  /** What it is for, such as Shopping or Travel. Empty when there is nothing to say. */
+  sub?: string;
   type: WalletType;
   last4?: string;
   color: string;
@@ -19,6 +22,13 @@ export type Wallet = {
   /** File name of a picture the person chose as the logo. */
   logo?: string;
   createdAt: string;
+};
+
+/** Tells two wallets of the same bank apart. */
+export const walletLabel = (w: Pick<Wallet, 'name' | 'sub'>) => (w.sub ? `${w.name}, ${w.sub}` : w.name);
+export const labelOf = (wallets: Wallet[], id?: string) => {
+  const w = wallets.find((x) => x.id === id);
+  return w && walletLabel(w);
 };
 
 export type Trip = { from: string; to: string; leftAt: string; arrivedAt: string };
@@ -57,6 +67,8 @@ export type Bill = {
   service?: string;
   /** Paid once a year, in this month (0 is January). Without it, paid every month. */
   month?: number;
+  /** An installment: how many payments there are in all, and how many were made before it was added here. */
+  parts?: { count: number; before: number; to?: string };
 };
 /** A goal has no money of its own. It follows the balance of one wallet, or of all of them. */
 export const ALL_WALLETS = 'all';
@@ -86,6 +98,8 @@ export type Job = PayRule & {
   since: string;
 };
 export type Preset = { id: string; name: string; icon: string; amount: number; /** Deleted, but old entries still need its name. */ gone?: boolean };
+/** A kind of income the person made, with what it usually brings. */
+export type IncomePreset = { id: string; name: string; icon: string; amount?: number; walletId?: string; gone?: boolean };
 export type Best = { count: number; from: string; to: string };
 
 export type Look = 'light' | 'dark' | 'auto';
@@ -101,6 +115,7 @@ export type Settings = {
   budgets: Partial<Record<CategoryId, number>>;
   /** Presets the person made. */
   presets: Preset[];
+  incomePresets: IncomePreset[];
   /** Money carried into a cutoff, by job and first day. */
   carried: Record<string, number>;
   /** Paydays already handled, by job and day, so pay is added once. */

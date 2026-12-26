@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { balance, billsIn, daysOf, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, nextDues, nextPay, nextPays, partOfPay, paydayEntries, perMonth, periodFor, reschedule, periodWord, summarize, totalNote, totals, upcoming } from './budget';
-import { providerFor } from './catalog';
-import type { Entry } from './types';
+import { balance, balances, billsIn, daysOf, dueSoon, editJob, forecast, goalBalance, mainJob, movePayday, moveRange, lastPart, nextDues, openParts, partsLeft, partsPaid, nextPay, nextPays, partOfPay, paydayEntries, perMonth, periodFor, reschedule, periodWord, summarize, totalNote, totals, upcoming } from './budget';
+import { categoryFor, expenseCategories, providerFor, setPresets } from './catalog';
+import { walletLabel, type Bill, type Entry } from './types';
 import { addDays, dayKey, fromKey } from './dates';
 import { peso, showTyped, typeKey } from './money';
 import { joinRows, parseReceipt, parseSpoken, wordsToDigits, matchWallet } from './parse';
@@ -325,5 +325,51 @@ describe('trips', () => {
   it('stays quiet for short trips and moving traffic', () => {
     expect(run([[...makati, 0], [14.57, 121.03, 20], [14.57, 121.03, 40]])).toHaveLength(0);
     expect(run([[...makati, 0], [14.6, 121.03, 4], [14.65, 121.04, 9], [14.7, 121.05, 14]])).toHaveLength(0);
+  });
+});
+
+describe('installments', () => {
+  const phone: Bill = { id: 'p', name: 'Phone', icon: 'phone', amount: 1850, dueDay: 31, walletId: '', paid: [], from: '2026-12-31', parts: { count: 12, before: 5 } };
+  const pay = (b: Bill, n: number) => Array.from({ length: n }).reduce<Bill>((x) => ({ ...x, paid: [...x.paid, dayKey(openParts(x)[0])] }), b);
+  it('counts what is left and when it ends, also in short months', () => {
+    expect([partsPaid(phone), partsLeft(phone), dayKey(lastPart(phone))]).toEqual([5, 7, '2027-06-30']);
+    expect(openParts(phone).map(dayKey)).toEqual(['2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31', '2027-06-30']);
+  });
+  it('stops after the last payment', () => {
+    const done = pay(phone, 7);
+    expect([partsLeft(done), openParts(done), nextDues(done, now, 3), perMonth(done), upcoming([done], periodFor(now, rule), now)]).toEqual([0, [], [], 0, []]);
+    expect(nextDues(pay(phone, 6), now, 3).map(dayKey)).toEqual(['2027-06-30']);
+  });
+  it('keeps the end when the next payment moves to another day', () => {
+    const moved: Bill = { ...pay(phone, 2), dueDay: 5, from: '2027-02-05' };
+    expect([partsLeft(moved), openParts(moved).map(dayKey).at(0), dayKey(lastPart(moved))]).toEqual([5, '2027-02-05', '2027-06-05']);
+  });
+  it('keeps a missed payment open after its cutoff', () => {
+    const late: Bill = { ...phone, dueDay: 10, from: '2026-12-10' };
+    expect(dueSoon([late], periodFor(now, rule), now).map((x) => dayKey(x.date))).toEqual(['2026-12-10']);
+    expect(upcoming([late], periodFor(now, rule), now).map((x) => dayKey(x.date))).toEqual(['2026-12-10']);
+  });
+  it('sets one aside in the cutoff when it is due', () => {
+    const d = sampleData(now);
+    const soon: Bill = { ...phone, dueDay: 23, from: '2026-12-23' };
+    expect(summarize(d, now).bills + 1850).toBe(summarize({ ...d, bills: [...d.bills, soon] }, now).bills);
+  });
+});
+
+describe('wallet names and income presets', () => {
+  const data = sampleData(now);
+  it('reads every balance in one pass', () => expect([...balances(data.wallets, data.entries).values()]).toEqual(data.wallets.map((w) => balance(w, data.entries))));
+  it('turns an old name into a subtitle once', () => {
+    const [w, cash] = data.wallets;
+    const old = { ...data, wallets: [{ ...w, name: 'Trip money', sub: undefined }, { ...cash, name: cash.provider, sub: undefined }] };
+    const up = upgrade(old);
+    expect(up.wallets.map(walletLabel)).toEqual(['MariBank, Trip money', cash.provider]);
+    expect(upgrade(up).wallets).toEqual(up.wallets);
+  });
+  it('keeps the names of income, away from expenses', () => {
+    setPresets([], [{ id: 'in-x', name: 'Tutoring', icon: 'heart', gone: true }]);
+    expect([categoryFor('in-x').name, categoryFor('in-sideline').name]).toEqual(['Tutoring', 'Sideline']);
+    expect(expenseCategories({}, 'in-x').some((c) => c.id === 'in-x')).toBe(false);
+    setPresets([]);
   });
 });

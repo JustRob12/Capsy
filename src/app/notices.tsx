@@ -32,9 +32,9 @@ export default function Notices() {
         </Card>
       )}
       {list.length ? (
-        <Section i={1} title="Bills due soon">
+        <Section i={1} title="Due soon">
           <Card pad={4} style={{ paddingHorizontal: 16 }}>{list.map((b, i) => <BillRow key={b.bill.id + b.date.getTime()} bill={b.bill} date={b.date} last={i === list.length - 1} money={money} />)}</Card>
-          <T t="foot" c="slateDeep" style={{ paddingHorizontal: 6 }}>Tap a bill to mark it as paid. It leaves this list when you do.</T>
+          <T t="foot" c="slateDeep" style={{ paddingHorizontal: 6 }}>Tap one to mark it as paid. It leaves this list when you do.</T>
         </Section>
       ) : bills.length ? <Empty icon="checkCircle" title="Nothing is due soon" text={`A bill shows here, and on your phone, ${REMIND_DAYS} days before it is due.`} />
         : <Empty icon="calendar" title="No bills yet" text={`Add a bill and Capsy reminds you ${REMIND_DAYS} days before it is due.`} action="Add a bill" onAction={() => router.push('/bill')} />}

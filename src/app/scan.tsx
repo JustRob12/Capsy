@@ -12,6 +12,7 @@ import { Sheet } from '@/components/sheet';
 import { bump, Button, buzz, cheer, Chip, enter, Press, Round, Row, s, T, LightStatus } from '@/components/ui';
 import { CATEGORIES, categoryFor } from '@/domain/catalog';
 import { clock, dayKey, fromKey, shortDate } from '@/domain/dates';
+import { walletLabel } from '@/domain/types';
 import { peso, toNumber } from '@/domain/money';
 import type { Receipt } from '@/domain/parse';
 import { withoutLocking } from '@/services/lock';
@@ -129,7 +130,7 @@ export default function Scan() {
           <>
             <View>
               <Row icon={categoryFor(r.category).icon} title={categoryFor(r.category).name} sub="Category" right={peso(r.total)} note="Total" onPress={() => setSub('category')} />
-              <Row icon="card" title={wallet?.name ?? 'Add a wallet first'} sub="Paid from" right={shortDate(date)} note={clock(date)} last onPress={() => setSub('wallet')} />
+              <Row icon="card" title={wallet ? walletLabel(wallet) : 'Add a wallet first'} sub="Paid from" right={shortDate(date)} note={clock(date)} last onPress={() => setSub('wallet')} />
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Press onPress={() => setSub('total')}><T t="subStrong" c="deep" style={{ padding: 6 }}>Fix total</T></Press>

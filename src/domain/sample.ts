@@ -13,6 +13,7 @@ export const defaultSettings: Settings = {
   theme: 'Orange',
   budgets: {},
   presets: [],
+  incomePresets: [],
   carried: {},
   paydaysDone: [],
   lock: false,
@@ -88,20 +89,21 @@ export const sampleData = (now: Date): Data => {
   });
   const created = addDays(p.start, -160).getTime();
   let order = 0;
-  const wallet = (id: string, provider: string, name: string, type: Wallet['type'], color: string, target: number, more: Partial<Wallet> = {}): Wallet => {
+  const wallet = (id: string, provider: string, sub: string, type: Wallet['type'], color: string, target: number, more: Partial<Wallet> = {}): Wallet => {
     const moved = entries.reduce((sum, x) => (x.walletId === id ? sum + (x.kind === 'income' ? x.amount : -x.amount) : sum), 0);
-    return { id, provider, name, type, color, opening: target - moved, createdAt: new Date(created + order++).toISOString(), ...more };
+    return { id, provider, name: provider, sub, type, color, opening: target - moved, createdAt: new Date(created + order++).toISOString(), ...more };
   };
   const wallets = [
-    wallet('w-mari', 'MariBank', 'Emergency savings', 'E-bank', '#EA5F00', 52000, { last4: '7750' }),
-    wallet('w-bpi', 'BPI', 'Payroll savings', 'Bank', '#A3161F', 31450, { last4: '4821' }),
-    wallet('w-gcash', 'GCash', 'Everyday wallet', 'E-bank', '#0A5FD6', 4860, { last4: '3306' }),
-    wallet('w-cash', 'Cash', 'Cash', 'Personal', '#5F6162', 1930),
+    wallet('w-mari', 'MariBank', 'Emergency', 'E-bank', '#EA5F00', 52000, { last4: '7750' }),
+    wallet('w-bpi', 'BPI', 'Payroll', 'Bank', '#A3161F', 31450, { last4: '4821' }),
+    wallet('w-gcash', 'GCash', 'Shopping', 'E-bank', '#0A5FD6', 4860, { last4: '3306' }),
+    wallet('w-cash', 'Cash', 'Pocket money', 'Personal', '#5F6162', 1930),
     wallet('w-bdo', 'BDO', 'Credit card', 'Bank', '#12398A', -6120, { last4: '9014', credit: true, dueDay: 6 }),
   ];
   const day = (offset: number) => addDays(p.start, Math.min(p.days - 1, offset)).getDate();
   const bill = (id: string, name: string, icon: string, amount: number, dueDay: number, paid: string[] = []): Bill => ({ id, name, icon, amount, dueDay, walletId: 'w-bpi', paid });
   const plan = (id: string, service: string, amount: number, next: Date, yearly = false): Bill => ({ ...bill(id, service, subIcon(service), amount, next.getDate()), sub: true, service, from: dayKey(next), ...(yearly && { month: next.getMonth() }) });
+  const part = (id: string, name: string, icon: string, amount: number, next: Date, count: number, before: number, to: string): Bill => ({ ...bill(id, name, icon, amount, next.getDate()), from: dayKey(next), parts: { count, before, to } });
   const nextWeek = addDays(p.end, 7).getDate();
   const bills = [
     bill('b-rent', 'Rent', 'home', 7500, day(1), [dayKey(addDays(p.start, 1))]),
@@ -113,6 +115,9 @@ export const sampleData = (now: Date): Data => {
     plan('b-spotify', 'Spotify', 169, addDays(p.end, 6)),
     plan('b-chatgpt', 'ChatGPT', 1100, addDays(p.end, 9)),
     plan('b-canva', 'Canva', 2490, addDays(p.end, 40), true),
+    part('b-moto', 'Motorcycle', 'car', 2900, addDays(p.end, 5), 36, 14, 'Dealer loan'),
+    part('b-cell', 'Phone', 'phone', 1850, addDays(p.end, 7), 12, 5, 'Home Credit'),
+    part('b-laptop', 'Laptop', 'laptop', 3250, addDays(p.end, 12), 6, 2, 'SPayLater'),
   ];
   return {
     wallets,

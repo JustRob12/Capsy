@@ -32,21 +32,21 @@ export const useColors = () => {
 
 /** Apple's own fonts on iPhone. Android has no licence for them, so it gets close matches. */
 const ios = Platform.OS === 'ios';
-const text = (weight: '400' | '600'): TextStyle => (ios ? { fontFamily: 'system-ui', fontWeight: weight } : { fontFamily: weight === '400' ? 'Inter_400Regular' : 'Inter_600SemiBold' });
-const round = (weight: '600' | '700'): TextStyle => (ios ? { fontFamily: 'ui-rounded', fontWeight: weight } : { fontFamily: weight === '700' ? 'Nunito_800ExtraBold' : 'Nunito_700Bold' });
+const text = (weight: '400' | '500'): TextStyle => (ios ? { fontFamily: 'system-ui', fontWeight: weight } : { fontFamily: weight === '400' ? 'Inter_400Regular' : 'Inter_500Medium' });
+const round = (weight: '500' | '600'): TextStyle => (ios ? { fontFamily: 'ui-rounded', fontWeight: weight } : { fontFamily: weight === '600' ? 'Nunito_700Bold' : 'Nunito_600SemiBold' });
 
 export const TYPE = {
-  display: { ...round('700'), fontSize: 54, lineHeight: 62, letterSpacing: -1 },
-  large: { ...round('700'), fontSize: 33, lineHeight: 40, letterSpacing: -0.4 },
-  title: { ...round('700'), fontSize: 21.5, lineHeight: 28, letterSpacing: -0.2 },
-  headline: { ...text('600'), fontSize: ios ? 17 : 16, lineHeight: 22, letterSpacing: ios ? undefined : -0.2 },
-  body: { ...text('400'), fontSize: ios ? 17 : 16, lineHeight: 23, letterSpacing: ios ? undefined : -0.2 },
-  sub: { ...text('400'), fontSize: ios ? 15 : 14.5, lineHeight: 20, letterSpacing: ios ? undefined : -0.1 },
-  subStrong: { ...text('600'), fontSize: ios ? 15 : 14.5, lineHeight: 20, letterSpacing: ios ? undefined : -0.1 },
-  foot: { ...text('400'), fontSize: 13, lineHeight: 18 },
-  footStrong: { ...text('600'), fontSize: 13, lineHeight: 18 },
-  amount: { ...round('600'), fontSize: 17, lineHeight: 22 },
-  tab: { ...text('600'), fontSize: 11, lineHeight: 14 },
+  display: { ...round('600'), fontSize: 44, lineHeight: 52, letterSpacing: -0.8 },
+  large: { ...round('600'), fontSize: 26, lineHeight: 33, letterSpacing: -0.4 },
+  title: { ...round('600'), fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  headline: { ...text('500'), fontSize: ios ? 15 : 14.5, lineHeight: 20, letterSpacing: ios ? undefined : -0.2 },
+  body: { ...text('400'), fontSize: ios ? 15 : 14.5, lineHeight: 21, letterSpacing: ios ? undefined : -0.2 },
+  sub: { ...text('400'), fontSize: 13, lineHeight: 18, letterSpacing: ios ? undefined : -0.1 },
+  subStrong: { ...text('500'), fontSize: 13, lineHeight: 18, letterSpacing: ios ? undefined : -0.1 },
+  foot: { ...text('400'), fontSize: 12, lineHeight: 16 },
+  footStrong: { ...text('500'), fontSize: 12, lineHeight: 16 },
+  amount: { ...round('500'), fontSize: 15.5, lineHeight: 20 },
+  tab: { ...text('400'), fontSize: 10.5, lineHeight: 13 },
 } satisfies Record<string, TextStyle>;
 export type TypeName = keyof typeof TYPE;
 

@@ -3,6 +3,7 @@ export const LOGOS: Record<string, number> = {
   GCash: require('@/assets/banks/gcash.png'),
   Maya: require('@/assets/banks/maya.png'),
   MariBank: require('@/assets/banks/maribank.png'),
+  Wise: require('@/assets/banks/wise.png'),
   BPI: require('@/assets/banks/bpi.png'),
   BDO: require('@/assets/banks/bdo.png'),
   GoTyme: require('@/assets/banks/gotyme.png'),

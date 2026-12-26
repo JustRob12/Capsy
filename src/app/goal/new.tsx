@@ -11,7 +11,7 @@ import { Bar, Button, Card, cheer, Field, IconTile, Press, Rolling, Round, Row, 
 import { goalBalance } from '@/domain/budget';
 import { GOAL_ICONS } from '@/domain/catalog';
 import { peso, showTyped, toNumber } from '@/domain/money';
-import { ALL_WALLETS } from '@/domain/types';
+import { ALL_WALLETS, walletLabel } from '@/domain/types';
 import { photoUri, pickPhoto, removePhoto } from '@/services/photos';
 import { useStore } from '@/store';
 import { calm } from '@/motion';
@@ -52,7 +52,7 @@ export default function GoalForm() {
     const made = st.addGoal(g);
     cheer();
     router.replace(`/goal/${made}`);
-    toast(`${g.name} follows ${all ? 'all your wallets' : wallet?.name}`);
+    toast(`${g.name} follows ${all ? 'all your wallets' : wallet && walletLabel(wallet)}`);
   };
   const remove = async () => {
     if (!old || !(await confirm({ title: `Delete ${old.name}?`, message: 'Only the goal is deleted. The money in your wallets stays as it is.', yes: 'Delete goal', no: 'Keep it' }))) return;
@@ -71,20 +71,20 @@ export default function GoalForm() {
         )}
         <View style={s.row}>
           <IconTile name={icon} size={58} color="#FFFFFF" bg={c.main} />
-          <View style={{ flex: 1 }}><T t="foot" c="slateDeep">What are you saving for?</T><TextInput accessibilityLabel="Goal name" value={name} onChangeText={setName} maxLength={24} placeholder="New phone" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 38, lineHeight: undefined, paddingVertical: 0 }]} /></View>
+          <View style={{ flex: 1 }}><T t="foot" c="slateDeep">What are you saving for?</T><TextInput accessibilityLabel="Goal name" value={name} onChangeText={setName} maxLength={24} placeholder="ex. new phone" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 38, lineHeight: undefined, paddingVertical: 0 }]} /></View>
         </View>
         {!photo && <IconPicker icons={GOAL_ICONS} value={icon} onChange={setIcon} />}
       </Card>
       {!photo && <Press scale={0.98} onPress={add} style={[s.row, { height: 58, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.slate, paddingHorizontal: 18, backgroundColor: alpha(c.card, 0.4) }]}><Icon name="camera" size={20} color={c.main} /><T t="headline" c="deep" style={{ flex: 1 }}>Add a photo</T><T t="sub" c="slateDeep">Optional</T></Press>}
       <Card i={1} pad={2} style={{ paddingHorizontal: 16 }}>
-        <Field label="Target" prefix="₱" placeholder="₱0" keyboardType="decimal-pad" maxLength={12} value={target ? showTyped(target) : ''} onChangeText={(t) => setTarget(t.replace(/[^\d.]/g, ''))} />
-        <Row title="Wallet" right={all ? 'All wallets' : (wallet?.name ?? 'Choose one')} chevron last onPress={() => (wallets.length ? setSheet(true) : router.push('/wallet/choose'))} />
+        <Field label="Target" prefix="₱" placeholder="ex. 40,000" keyboardType="decimal-pad" maxLength={12} value={target ? showTyped(target) : ''} onChangeText={(t) => setTarget(t.replace(/[^\d.]/g, ''))} />
+        <Row title="Wallet" right={all ? 'All wallets' : (wallet ? walletLabel(wallet) : 'Choose one')} chevron last onPress={() => (wallets.length ? setSheet(true) : router.push('/wallet/choose'))} />
       </Card>
       {!!walletId && (
         <Card i={0} style={{ gap: 12 }}>
           <View style={s.between}><Rolling t="large" value={peso(have)} fit={230} />{goal > 0 && <T t="title" c="deep">{Math.floor(share * 100)}%</T>}</View>
           <Bar value={share} height={28} color={c.main} bg={c.tint} />
-          <View style={{ gap: 2 }}><T t="headline">{!goal ? 'Type your target above' : have < goal ? `${peso(goal - have)} to go` : 'You already have enough'}</T><T t="sub" c="slateDeep">This goal follows {all ? 'all your wallets, minus what you owe' : `the balance of ${wallet?.name}`}.</T></View>
+          <View style={{ gap: 2 }}><T t="headline">{!goal ? 'Type your target above' : have < goal ? `${peso(goal - have)} to go` : 'You already have enough'}</T><T t="sub" c="slateDeep">This goal follows {all ? 'all your wallets, minus what you owe' : `the balance of ${wallet && walletLabel(wallet)}`}.</T></View>
         </Card>
       )}
       <GoalWalletSheet open={sheet} onClose={() => setSheet(false)} value={walletId} goalId={old?.id} onPick={setWallet} />

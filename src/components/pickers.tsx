@@ -3,7 +3,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { addDays, dayKey, fromKey, lastDayOfMonth, MONTHS } from '@/domain/dates';
 import { balance, totals } from '@/domain/budget';
 import { peso } from '@/domain/money';
-import { ALL_WALLETS } from '@/domain/types';
+import { ALL_WALLETS, walletLabel } from '@/domain/types';
 import { useNow, useStore } from '@/store';
 import { TYPE, useColors } from '@/theme';
 import { Icon } from './icon';
@@ -23,7 +23,7 @@ export function WalletSheet({ open, onClose, value, onPick, title = 'Choose a wa
           </Row>
         )}
         {wallets.map((w, i) => (
-          <Row key={w.id} tile={<ProviderTile provider={w.provider} logo={w.logo} />} title={w.name} sub={w.provider} right={peso(balance(w, entries))} last={i === wallets.length - 1} onPress={() => { onPick(w.id); onClose(); }}>
+          <Row key={w.id} tile={<ProviderTile provider={w.provider} logo={w.logo} />} title={w.name} sub={w.sub || w.type} right={peso(balance(w, entries))} last={i === wallets.length - 1} onPress={() => { onPick(w.id); onClose(); }}>
             <View style={{ width: 20 }}>{w.id === value && <Icon name="check" size={18} color={c.main} />}</View>
           </Row>
         ))}
@@ -61,10 +61,10 @@ export function DateSheet({ open, onClose, value, onPick }: { open: boolean; onC
 }
 
 /** One line of text or one amount, in a sheet. */
-export function InputSheet({ open, onClose, title, sub, value, onSave, placeholder, money, action = 'Done', max = 40 }: { open: boolean; onClose: () => void; title: string; sub?: string; value: string; onSave: (v: string) => unknown; placeholder?: string; money?: boolean; action?: string; max?: number }) {
-  return <Sheet open={open} onClose={onClose} title={title} sub={sub}><Input key={String(open)} {...{ value, onSave, onClose, placeholder, money, action, max, title }} /></Sheet>;
+export function InputSheet({ open, onClose, title, sub, value, onSave, placeholder, money, number, action = 'Done', max = 40 }: { open: boolean; onClose: () => void; title: string; sub?: string; value: string; onSave: (v: string) => unknown; placeholder?: string; money?: boolean; number?: boolean; action?: string; max?: number }) {
+  return <Sheet open={open} onClose={onClose} title={title} sub={sub}><Input key={String(open)} {...{ value, onSave, onClose, placeholder, money, number, action, max, title }} /></Sheet>;
 }
-function Input({ value, onSave, onClose, placeholder, money, action, max, title }: { value: string; onSave: (v: string) => unknown; onClose: () => void; placeholder?: string; money?: boolean; action: string; max: number; title: string }) {
+function Input({ value, onSave, onClose, placeholder, money, number, action, max, title }: { value: string; onSave: (v: string) => unknown; onClose: () => void; placeholder?: string; money?: boolean; number?: boolean; action: string; max: number; title: string }) {
   const c = useColors();
   const [text, setText] = useState(value);
   // Returning true from onSave keeps the sheet open for another step.
@@ -73,7 +73,7 @@ function Input({ value, onSave, onClose, placeholder, money, action, max, title 
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, borderWidth: 2, borderColor: c.main, paddingHorizontal: 18, height: 60 }}>
         {money && <T t="title">₱</T>}
-        <TextInput autoFocus accessibilityLabel={title} value={text} onChangeText={setText} maxLength={money ? 12 : max} placeholder={placeholder} placeholderTextColor={c.slate} selectionColor={c.main} keyboardType={money ? 'decimal-pad' : 'default'} returnKeyType="done" onSubmitEditing={done} style={[TYPE.title, { flex: 1, height: 54, lineHeight: undefined, paddingVertical: 0, color: c.ink }]} />
+        <TextInput autoFocus accessibilityLabel={title} value={text} onChangeText={setText} maxLength={money ? 12 : max} placeholder={placeholder} placeholderTextColor={c.slate} selectionColor={c.main} keyboardType={money ? 'decimal-pad' : number ? 'number-pad' : 'default'} returnKeyType="done" onSubmitEditing={done} style={[TYPE.title, { flex: 1, height: 54, lineHeight: undefined, paddingVertical: 0, color: c.ink }]} />
       </View>
       <Button label={action} onPress={done} />
     </>
@@ -100,7 +100,7 @@ function GoalWallets({ onClose, value, onPick, goalId }: { onClose: () => void; 
         {row(ALL_WALLETS, <IconTile name="stack" color="#FFFFFF" bg={c.tile} />, 'All wallets', 'Minus what you owe', totals(wallets, entries).net, !mine.length)}
         {mine.map((w, i) => {
           const used = goals.filter((g) => g.walletId === w.id && g.id !== goalId).map((g) => g.name);
-          return row(w.id, <ProviderTile provider={w.provider} logo={w.logo} />, w.name, used.length ? `Also used by ${used.join(' and ')}` : w.provider === 'Cash' ? 'On hand' : `${w.provider}${w.last4 ? ` •••• ${w.last4}` : ''}`, balance(w, entries), i === mine.length - 1);
+          return row(w.id, <ProviderTile provider={w.provider} logo={w.logo} />, walletLabel(w), used.length ? `Also used by ${used.join(' and ')}` : w.provider === 'Cash' ? 'On hand' : `${w.provider}${w.last4 ? ` •••• ${w.last4}` : ''}`, balance(w, entries), i === mine.length - 1);
         })}
       </ScrollView>
       <Button label={id === ALL_WALLETS ? 'Use all wallets' : 'Use this wallet'} disabled={!id} onPress={() => { onPick(id!); onClose(); }} />

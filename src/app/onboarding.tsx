@@ -127,7 +127,7 @@ export default function Onboarding() {
       <>
         {head("What's your name?", 'A first name or nickname is fine.')}
         <View style={{ borderWidth: 2, borderColor: c.main, borderRadius: 24, backgroundColor: c.card, height: 72, justifyContent: 'center', paddingHorizontal: 20 }}>
-          <TextInput autoFocus accessibilityLabel="Your name" value={name} onChangeText={setName} maxLength={24} autoCapitalize="words" autoComplete="given-name" textContentType="givenName" returnKeyType="next" onSubmitEditing={() => name.trim() && next()} placeholder="Name" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 60, lineHeight: undefined, paddingVertical: 0, fontSize: 24 }]} />
+          <TextInput autoFocus accessibilityLabel="Your name" value={name} onChangeText={setName} maxLength={24} autoCapitalize="words" autoComplete="given-name" textContentType="givenName" returnKeyType="next" onSubmitEditing={() => name.trim() && next()} placeholder="ex. Mika" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 60, lineHeight: undefined, paddingVertical: 0, fontSize: 24 }]} />
         </View>
         <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>Your name stays on this phone.</T>
       </>
@@ -167,7 +167,7 @@ export default function Onboarding() {
       <>
         {head('Where do you work?', 'A company, a client or your own business.')}
         <View style={{ borderWidth: 2, borderColor: c.main, borderRadius: 24, backgroundColor: c.card, height: 72, justifyContent: 'center', paddingHorizontal: 20 }}>
-          <TextInput autoFocus accessibilityLabel="Where you work" value={job.name} onChangeText={(v) => setJob({ ...job, name: v })} maxLength={28} autoCapitalize="words" returnKeyType="done" placeholder="Company" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 60, lineHeight: undefined, paddingVertical: 0, fontSize: 24 }]} />
+          <TextInput autoFocus accessibilityLabel="Where you work" value={job.name} onChangeText={(v) => setJob({ ...job, name: v })} maxLength={28} autoCapitalize="words" returnKeyType="done" placeholder="ex. Brightleaf Studio" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 60, lineHeight: undefined, paddingVertical: 0, fontSize: 24 }]} />
         </View>
         <Card pad={2} style={{ paddingHorizontal: 18 }}><Row title="When did you start?" right={job.start ? fullDate(fromKey(job.start)) : 'Choose'} rightColor={c.deep} last onPress={() => { Keyboard.dismiss(); setPickStart(true); }} /></Card>
         <T t="foot" c="slateDeep" style={{ paddingHorizontal: 4 }}>This stays on your phone.</T>
@@ -208,7 +208,7 @@ export default function Onboarding() {
         </View>
         {wallets.length > 0 && (
           <Card pad={4} style={{ paddingHorizontal: 16 }}>
-            {wallets.map((w, i) => <Animated.View key={w.id} entering={enter(i)} layout={layout}><Row tile={<ProviderTile provider={w.provider} logo={w.logo} />} title={w.name} sub={`${w.provider}, ${w.credit ? 'credit card' : w.type.toLowerCase()}`} right={peso(w.opening)} last={i === wallets.length - 1} onPress={() => open(`/wallet/new?id=${w.id}`)} /></Animated.View>)}
+            {wallets.map((w, i) => <Animated.View key={w.id} entering={enter(i)} layout={layout}><Row tile={<ProviderTile provider={w.provider} logo={w.logo} />} title={w.name} sub={w.sub || (w.credit ? 'Credit card' : w.type)} right={peso(w.opening)} last={i === wallets.length - 1} onPress={() => open(`/wallet/new?id=${w.id}`)} /></Animated.View>)}
           </Card>
         )}
       </>

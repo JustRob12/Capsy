@@ -112,12 +112,25 @@ export const inPeriod = (iso: string, p: Pick<Period, 'start' | 'end'>) => {
 /** Everyday spending. Bills are set aside on their own, so they are not counted twice. */
 export const isEveryday = (e: Entry) => e.kind === 'expense' && !e.billId;
 
+/** Payments of an installment made so far, with the ones from before it was added. */
+export const partsPaid = (b: Bill) => (b.parts ? Math.min(b.parts.count, b.parts.before + b.paid.length) : 0);
+export const partsLeft = (b: Bill) => (b.parts ? b.parts.count - partsPaid(b) : 0);
+/** The day of the last payment. Payments logged before the first date here no longer have a place after it. */
+export const lastPart = (b: Bill) => {
+  const from = fromKey(b.from!);
+  const ahead = b.parts!.count - b.parts!.before - b.paid.filter((k) => k < b.from!).length;
+  return dayInMonth(from.getFullYear(), from.getMonth() + ahead - 1, b.dueDay);
+};
 /** The due dates of a bill in the months that follow a day, from the first of that month. */
-const dueDates = (b: Bill, from: Date, months: number) =>
-  Array.from({ length: months }, (_, m) => dayInMonth(from.getFullYear(), from.getMonth() + m, b.dueDay)).filter((d) => (b.month === undefined || d.getMonth() === b.month) && !(b.from && dayKey(d) < b.from));
+const dueDates = (b: Bill, from: Date, months: number) => {
+  const last = b.parts && lastPart(b);
+  return Array.from({ length: months }, (_, m) => dayInMonth(from.getFullYear(), from.getMonth() + m, b.dueDay)).filter((d) => (b.month === undefined || d.getMonth() === b.month) && !(b.from && dayKey(d) < b.from) && !(last && d > last));
+};
+/** The payments of an installment that are still open, oldest first. */
+export const openParts = (b: Bill) => (b.parts ? dueDates(b, fromKey(b.from!), b.parts.count).filter((d) => !b.paid.includes(dayKey(d))) : []);
 export const billDate = (b: Bill, p: Period) => dueDates(b, p.start, 2).find((d) => d >= p.start && d <= p.end) ?? null;
 /** What a bill costs in a usual month. */
-export const perMonth = (b: Bill) => (b.month === undefined ? b.amount : b.amount / 12);
+export const perMonth = (b: Bill) => (b.parts && !partsLeft(b) ? 0 : b.month === undefined ? b.amount : b.amount / 12);
 export const billsIn = (bills: Bill[], p: Period) =>
   bills
     .flatMap((bill) => {
@@ -132,10 +145,11 @@ export const nextDues = (b: Bill, now: Date, count: number) => {
 };
 export const nextDue = (b: Bill, now: Date) => nextDues(b, now, 1)[0] ?? startOfDay(now);
 
-/** Every bill with its next unpaid date, soonest first. A late one from this cutoff keeps its own date. */
+/** Every bill with its next unpaid date, soonest first. A late one from this cutoff keeps its own date, and a paid off installment is left out. */
 export const upcoming = (bills: Bill[], p: Period, now: Date) =>
   bills
-    .map((bill) => ({ bill, date: billsIn([bill], p).find((b) => !b.paid)?.date ?? nextDue(bill, now) }))
+    .filter((bill) => !bill.parts || partsLeft(bill) > 0)
+    .map((bill) => ({ bill, date: openParts(bill)[0] ?? billsIn([bill], p).find((b) => !b.paid)?.date ?? nextDue(bill, now) }))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
 /** How many days before its due date a bill sends a reminder. */
@@ -145,6 +159,8 @@ export const dueSoon = (bills: Bill[], p: Period, now: Date) => {
   const today = startOfDay(now);
   return [
     ...billsIn(bills, p).filter((b) => !b.paid && b.date < today),
+    // A missed payment of an installment stays open until it is paid.
+    ...bills.flatMap((bill) => openParts(bill).filter((d) => d < p.start).map((date) => ({ bill, date }))),
     ...bills.flatMap((bill) => nextDues(bill, now, 1).map((date) => ({ bill, date }))).filter((b) => daysBetween(today, b.date) <= REMIND_DAYS),
   ].map(({ bill, date }) => ({ bill, date })).sort((a, b) => a.date.getTime() - b.date.getTime());
 };
@@ -189,11 +205,20 @@ export const balance = (w: Wallet, entries: Entry[]) =>
     if (e.toWalletId === w.id) n += e.amount;
     return n;
   }, w.opening);
+/** The balance of every wallet, read in one pass so a long history stays quick. */
+export const balances = (wallets: Wallet[], entries: Entry[]) => {
+  const all = new Map(wallets.map((w) => [w.id, w.opening]));
+  const add = (id: string | undefined, n: number) => { const was = id && all.get(id); if (typeof was === 'number') all.set(id!, was + n); };
+  for (const e of entries) {
+    add(e.walletId, e.kind === 'income' ? e.amount : -e.amount);
+    add(e.toWalletId, e.amount);
+  }
+  return all;
+};
 export const totals = (wallets: Wallet[], entries: Entry[]) => {
   let owned = 0;
   let owed = 0;
-  for (const w of wallets) {
-    const b = balance(w, entries);
+  for (const b of balances(wallets, entries).values()) {
     if (b < 0) owed -= b;
     else owned += b;
   }

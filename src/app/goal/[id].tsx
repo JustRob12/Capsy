@@ -14,7 +14,7 @@ import { Bar, Button, Card, enter, LightStatus, Press, ProviderTile, Rolling, Ro
 import { balance, goalBalance } from '@/domain/budget';
 import { longDate } from '@/domain/dates';
 import { peso } from '@/domain/money';
-import { ALL_WALLETS } from '@/domain/types';
+import { ALL_WALLETS, walletLabel } from '@/domain/types';
 import { photoUri, pickPhoto } from '@/services/photos';
 import { useStore } from '@/store';
 import { useColors } from '@/theme';
@@ -59,8 +59,8 @@ export default function GoalDetail() {
           <Card i={3} pad={0}>
             <View style={[s.between, { paddingHorizontal: 16, paddingTop: 14 }]}><T t="headline">{all ? 'All wallets' : 'Wallet'}</T><Press hitSlop={12} onPress={() => setSheet('wallet')}><T t="subStrong" c="deep">Change</T></Press></View>
             <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
-              {all ? wallets.map((w, i) => <Row key={w.id} title={w.name} right={peso(balance(w, entries))} last={i === wallets.length - 1} />)
-                : wallet && <Row tile={<ProviderTile provider={wallet.provider} logo={wallet.logo} />} title={wallet.name} sub={wallet.provider === 'Cash' ? 'On hand' : `${wallet.provider}${wallet.last4 ? ` •••• ${wallet.last4}` : ''}`} right={peso(balance(wallet, entries))} last onPress={() => router.push(`/wallet/${wallet.id}`)} />}
+              {all ? wallets.map((w, i) => <Row key={w.id} title={walletLabel(w)} right={peso(balance(w, entries))} last={i === wallets.length - 1} />)
+                : wallet && <Row tile={<ProviderTile provider={wallet.provider} logo={wallet.logo} />} title={walletLabel(wallet)} sub={wallet.provider === 'Cash' ? 'On hand' : `${wallet.provider}${wallet.last4 ? ` •••• ${wallet.last4}` : ''}`} right={peso(balance(wallet, entries))} last onPress={() => router.push(`/wallet/${wallet.id}`)} />}
             </View>
           </Card>
           {latest.length > 0 && (
@@ -77,7 +77,7 @@ export default function GoalDetail() {
         <Round icon="pencil" label="Edit goal" bg="#FFFFFF" color="#232526" onPress={() => router.push({ pathname: '/goal/new', params: { id } })} />
       </View>
       {have < g.target && <Animated.View entering={enter(4)} style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: inset.bottom + 14 }}><Button label="Add money" onPress={() => setSheet('add')} /></Animated.View>}
-      <Sheet open={sheet === 'add'} onClose={shut} title="Add money" sub={all ? 'Any money that comes in counts toward this goal.' : `It goes into ${wallet?.name ?? 'your wallet'}, and the goal follows.`}>
+      <Sheet open={sheet === 'add'} onClose={shut} title="Add money" sub={all ? 'Any money that comes in counts toward this goal.' : `It goes into ${wallet ? walletLabel(wallet) : 'your wallet'}, and the goal follows.`}>
         <View>
           <Row icon="plus" title="Log money that came in" sub="Pay, a gift or anything extra" chevron last={all || wallets.length < 2} onPress={() => { shut(); router.push({ pathname: '/add', params: { kind: 'income', ...(wallet && { walletId: wallet.id }) } }); }} />
           {wallet && wallets.length > 1 && <Row icon="swap" title="Move it from another wallet" sub="Your total stays the same" chevron last onPress={() => { shut(); router.push({ pathname: '/transfer', params: { to: wallet.id } }); }} />}

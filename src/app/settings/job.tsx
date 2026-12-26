@@ -9,7 +9,7 @@ import { Button, Card, cheer, Field, Press, Row, s, Screen, T, Toggle } from '@/
 import { isNewJob, mainJob } from '@/domain/budget';
 import { fromKey, fullDate } from '@/domain/dates';
 import { showTyped, toNumber } from '@/domain/money';
-import type { Job } from '@/domain/types';
+import { type Job, walletLabel } from '@/domain/types';
 import { newId, useStore } from '@/store';
 
 export default function JobForm() {
@@ -43,14 +43,14 @@ export default function JobForm() {
   return (
     <Screen title={old ? 'Edit job' : 'New job'} footer={<Button label={old ? 'Save job' : 'Add this job'} disabled={!job.name.trim() || !job.takeHome} onPress={save} />}>
       <Card i={0} pad={2} style={card}>
-        <Field label="Company" placeholder="Name" autoCapitalize="words" maxLength={28} value={job.name} onChangeText={(name) => change({ name })} />
+        <Field label="Company" placeholder="ex. Brightleaf Studio" autoCapitalize="words" maxLength={28} value={job.name} onChangeText={(name) => change({ name })} />
         <Row title="Started" right={job.start ? fullDate(fromKey(job.start)) : 'Choose a date'} last chevron onPress={() => setSheet('start')} />
       </Card>
       <Card i={1} pad={2} style={card}>
         <Row title="How often" right={OFTEN[job.schedule]} chevron onPress={() => setSheet('days')} />
         <Row title={job.schedule === 'twice' ? 'Paydays' : 'Payday'} right={payDaysText(job)} chevron onPress={() => setSheet('days')} />
-        <Field label="Take-home pay" prefix="₱" placeholder="₱0" keyboardType="decimal-pad" maxLength={11} value={job.takeHome ? showTyped(String(job.takeHome)) : ''} onChangeText={(t) => change({ takeHome: toNumber(t) })} />
-        <Row title="Goes to" right={wallet?.name ?? 'Choose a wallet'} chevron last={job.schedule === 'weekly'} onPress={() => setSheet('wallet')} />
+        <Field label="Take-home pay" prefix="₱" placeholder="ex. 28,500" keyboardType="decimal-pad" maxLength={11} value={job.takeHome ? showTyped(String(job.takeHome)) : ''} onChangeText={(t) => change({ takeHome: toNumber(t) })} />
+        <Row title="Goes to" right={wallet ? walletLabel(wallet) : 'Choose a wallet'} chevron last={job.schedule === 'weekly'} onPress={() => setSheet('wallet')} />
         {job.schedule !== 'weekly' && <Row title="If payday is a weekend" right={job.fridayBefore ? 'Friday before' : 'Same day'} last onPress={() => change({ fridayBefore: !job.fridayBefore })} />}
       </Card>
       <Card i={2} pad={4} style={card}>

@@ -4,7 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { categoryFor } from '@/domain/catalog';
 import { dayKey } from '@/domain/dates';
-import type { Data } from '@/domain/types';
+import { type Data, walletLabel } from '@/domain/types';
 import { upgrade } from '@/domain/upgrade';
 import { snapshot, useStore } from '@/store';
 import { withoutLocking } from './lock';
@@ -56,7 +56,7 @@ export const saveBackup = async () => {
 /** Quotes every value, and stops a spreadsheet from running text that looks like a formula. */
 const cell = (v: string | number) => (typeof v === 'number' ? String(v) : `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`);
 export const toCsv = (d: Data) => {
-  const name = (id?: string) => d.wallets.find((w) => w.id === id)?.name ?? '';
+  const name = (id?: string) => { const w = d.wallets.find((x) => x.id === id); return w ? walletLabel(w) : ''; };
   const rows = d.entries.map((e) => [e.date, e.kind, e.title, categoryFor(e.category).name, e.amount, name(e.walletId), name(e.toWalletId), e.billId ? '' : (e.note ?? '')].map(cell).join(','));
   return ['Date,Type,Title,Category,Amount,Wallet,To wallet,Note', ...rows].join('\n');
 };

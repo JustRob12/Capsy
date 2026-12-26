@@ -89,7 +89,7 @@ export function Card({ children, style, i, pad = 16 }: { children: ReactNode; st
   );
 }
 
-export function IconTile({ name, size = 44, color, bg }: { name: string; size?: number; color?: string; bg?: string }) {
+export function IconTile({ name, size = 42, color, bg }: { name: string; size?: number; color?: string; bg?: string }) {
   const c = useColors();
   return (
     <View style={[s.center, { width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg ?? c.tint }]}>
@@ -98,7 +98,7 @@ export function IconTile({ name, size = 44, color, bg }: { name: string; size?: 
   );
 }
 
-export function ProviderTile({ provider, size = 44, light, logo }: { provider: string; size?: number; light?: boolean; logo?: string }) {
+export function ProviderTile({ provider, size = 42, light, logo }: { provider: string; size?: number; light?: boolean; logo?: string }) {
   const c = useColors();
   const picture = logo ? { uri: photoUri(logo) } : LOGOS[providerFor(provider).name];
   // A thin edge keeps a logo apart from a card or a row of the same color.
@@ -112,7 +112,7 @@ export function ProviderTile({ provider, size = 44, light, logo }: { provider: s
   );
 }
 
-export function Row({ icon, tile, title, sub, right, note, rightColor, onPress, onLongPress, last, chevron, children }: { icon?: string; tile?: ReactNode; title: string; sub?: string; right?: string; note?: string; rightColor?: string; onPress?: () => void; onLongPress?: () => void; last?: boolean; chevron?: boolean; children?: ReactNode }) {
+export function Row({ hint, icon, tile, title, sub, right, note, rightColor, onPress, onLongPress, last, chevron, children }: { /** Shown where the value goes while there is none. */ hint?: string; icon?: string; tile?: ReactNode; title: string; sub?: string; right?: string; note?: string; rightColor?: string; onPress?: () => void; onLongPress?: () => void; last?: boolean; chevron?: boolean; children?: ReactNode }) {
   const c = useColors();
   const lead = tile ?? (icon ? <IconTile name={icon} /> : null);
   const body = (
@@ -123,6 +123,7 @@ export function Row({ icon, tile, title, sub, right, note, rightColor, onPress, 
           <T t={lead || sub ? 'headline' : 'body'} numberOfLines={1}>{title}</T>
           {!!sub && <T t="foot" c="slateDeep" numberOfLines={1}>{sub}</T>}
         </View>
+        {!!hint && !right && <T c="slate">{hint}</T>}
         {(!!right || !!note) && (
           <View style={{ alignItems: 'flex-end', gap: 1 }}>
             {!!right && <T t="amount" color={rightColor}>{right}</T>}
@@ -154,23 +155,23 @@ export function Segmented<V extends string>({ items, value, onChange, disabled, 
   const x = ((w - 6) * parts.slice(0, at).reduce((a, b) => a + b, 0)) / all;
   const pill = useAnimatedStyle(() => ({ width: withSpring(each, SPRING), transform: [{ translateX: withSpring(x, SPRING) }] }));
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist" style={{ height: 40, borderRadius: 20, padding: 3, backgroundColor: onColor ? alpha('#FFFFFF', 0.24) : c.line, flexDirection: 'row' }}>
-      {w > 0 && <Animated.View style={[{ position: 'absolute', top: 3, left: 3, height: 34, borderRadius: 17, backgroundColor: onColor ? '#FFFFFF' : c.selected }, pill]} />}
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist" style={{ height: 38, borderRadius: 19, padding: 3, backgroundColor: onColor ? alpha('#FFFFFF', 0.24) : c.line, flexDirection: 'row' }}>
+      {w > 0 && <Animated.View style={[{ position: 'absolute', top: 3, left: 3, height: 32, borderRadius: 16, backgroundColor: onColor ? '#FFFFFF' : c.selected }, pill]} />}
       {items.map((i, n) => (
         <Pressable key={i.value} disabled={disabled} accessibilityRole="tab" accessibilityState={{ selected: i.value === value }} onPress={() => { if (i.value !== value) { tap(); onChange(i.value); } }} style={[s.center, { flex: parts[n] }]}>
-          <T t="subStrong" c={i.value === value ? 'ink' : 'slateDeep'} color={onColor ? (i.value === value ? '#232526' : '#FFFFFF') : undefined} numberOfLines={1}>{i.label}</T>
+          <T t={items.length > 4 ? 'footStrong' : 'subStrong'} c={i.value === value ? 'ink' : 'slateDeep'} color={onColor ? (i.value === value ? '#232526' : '#FFFFFF') : undefined} numberOfLines={1}>{i.label}</T>
         </Pressable>
       ))}
     </View>
   );
 }
 
-export function Chip({ label, on, onPress, icon }: { label: string; on?: boolean; onPress?: () => void; icon?: IconName }) {
+export function Chip({ label, on, onPress, icon, small, bg }: { small?: boolean; bg?: string; label: string; on?: boolean; onPress?: () => void; icon?: IconName }) {
   const c = useColors();
-  const a = useAnimatedStyle(() => ({ backgroundColor: withTiming(on ? c.main : c.card, { duration: 200 }) }));
+  const a = useAnimatedStyle(() => ({ backgroundColor: withTiming(on ? c.main : (bg ?? c.card), { duration: 200 }) }));
   return (
     <Press onPress={onPress} accessibilityState={{ selected: !!on }}>
-      <Animated.View style={[{ height: 40, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 7 }, a]}>
+      <Animated.View style={[{ height: small ? 32 : 38, borderRadius: 20, paddingHorizontal: small ? 13 : 15, flexDirection: 'row', alignItems: 'center', gap: 7 }, a]}>
         {icon && <Icon name={icon} size={15} color={on ? '#FFFFFF' : c.main} />}
         <T t="subStrong" color={on ? '#FFFFFF' : c.ink} numberOfLines={1} style={{ maxWidth: 180 }}>{label}</T>
       </Animated.View>
@@ -281,7 +282,7 @@ export function Field({ label, value, onChangeText, last, prefix, ...p }: TextIn
     <View style={[s.field, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
       <T>{label}</T>
       <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
-        <TextInput accessibilityLabel={label} value={prefix && value ? prefix + value : value} onChangeText={onChangeText} placeholderTextColor={c.slate} selectionColor={c.main} maxFontSizeMultiplier={1.3} {...p} style={[TYPE.headline as TextStyle, { color: c.ink, textAlign: 'right', paddingVertical: 0, flex: 1, height: 44, lineHeight: undefined }]} />
+        <TextInput accessibilityLabel={label} value={prefix && value ? prefix + value : value} onChangeText={onChangeText} placeholderTextColor={c.slate} selectionColor={c.main} maxFontSizeMultiplier={1.3} {...p} style={[(value ? TYPE.headline : TYPE.body) as TextStyle, { color: c.ink, textAlign: 'right', paddingVertical: 0, flex: 1, height: 44, lineHeight: undefined }]} />
       </View>
     </View>
   );
@@ -311,8 +312,8 @@ export const s = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   button: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 66 },
+  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 53 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50 },
 });

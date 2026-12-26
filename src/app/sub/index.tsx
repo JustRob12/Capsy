@@ -11,6 +11,7 @@ import { nextDue, REMIND_DAYS } from '@/domain/budget';
 import { dayKey, fromKey, fullDate } from '@/domain/dates';
 import { peso, showTyped, toNumber } from '@/domain/money';
 import { SUB_ICONS, subIcon } from '@/domain/services';
+import { labelOf } from '@/domain/types';
 import { useNow, useStore } from '@/store';
 import { TYPE, useColors } from '@/theme';
 
@@ -57,15 +58,15 @@ export default function SubForm() {
       <Card i={0} style={{ gap: 16 }}>
         <View style={s.row}>
           <ServiceTile service={service} icon={icon} size={58} />
-          <View style={{ flex: 1 }}><T t="foot" c="slateDeep">Subscription</T><TextInput autoFocus={!old && !name} accessibilityLabel="Subscription name" value={name} onChangeText={setName} maxLength={24} placeholder="Gym membership" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 38, lineHeight: undefined, paddingVertical: 0 }]} /></View>
+          <View style={{ flex: 1 }}><T t="foot" c="slateDeep">Subscription</T><TextInput autoFocus={!old && !name} accessibilityLabel="Subscription name" value={name} onChangeText={setName} maxLength={24} placeholder="ex. gym membership" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 38, lineHeight: undefined, paddingVertical: 0 }]} /></View>
         </View>
         {!(service && SUB_LOGOS[service]) && <IconPicker icons={SUB_ICONS} value={icon} onChange={setIcon} />}
       </Card>
       <Segmented items={[{ value: 'month', label: 'Every month' }, { value: 'year', label: 'Every year' }]} value={often} onChange={setOften} />
       <Card i={1} pad={2} style={{ paddingHorizontal: 16 }}>
-        <Field label={often === 'month' ? 'Price a month' : 'Price a year'} prefix="₱" placeholder="₱0" keyboardType="decimal-pad" maxLength={11} value={amount ? showTyped(amount) : ''} onChangeText={(t) => setAmount(t.replace(/[^\d.]/g, ''))} />
-        <Row title="Next payment" right={next ? fullDate(fromKey(next)) : 'Choose'} chevron onPress={() => setPick('date')} />
-        <Row title="Paid from" right={wallets.find((w) => w.id === walletId)?.name ?? 'Optional'} chevron last onPress={() => setPick('wallet')} />
+        <Field label={often === 'month' ? 'Price a month' : 'Price a year'} prefix="₱" placeholder="ex. 549" keyboardType="decimal-pad" maxLength={11} value={amount ? showTyped(amount) : ''} onChangeText={(t) => setAmount(t.replace(/[^\d.]/g, ''))} />
+        <Row title="Next payment" right={next ? fullDate(fromKey(next)) : undefined} hint="Choose a date" chevron onPress={() => setPick('date')} />
+        <Row title="Paid from" right={labelOf(wallets, walletId)} hint="Optional" chevron last onPress={() => setPick('wallet')} />
       </Card>
       <T t="foot" c="slateDeep" style={{ paddingHorizontal: 6 }}>{often === 'year' && toNumber(amount) > 0 ? `About ${peso(Math.round(toNumber(amount) / 12))} a month. ` : ''}Capsy reminds you {REMIND_DAYS} days before each payment, so you can still cancel. On a free trial? Choose the day it ends.</T>
       <WheelSheet open={pick === 'date'} onClose={close} title="When is the next payment?" sub="Capsy works out the ones after it." value={next || undefined} onPick={setNext} />

@@ -24,8 +24,8 @@ export default function Choose() {
       </Animated.View>
       {popular.length > 0 && (
         <Section i={1} title="Popular">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {popular.map((x) => <Press key={x.name} onPress={() => pick(x.name)} style={[s.center, { width: '30%', flexGrow: 1, height: 100, borderRadius: 24, backgroundColor: c.card, gap: 8 }]}><ProviderTile provider={x.name} /><T t="subStrong">{x.name}</T></Press>)}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {popular.map((x) => <Press key={x.name} onPress={() => pick(x.name)} style={[s.center, { width: '22%', flexGrow: 1, height: 92, borderRadius: 22, backgroundColor: c.card, gap: 8 }]}><ProviderTile provider={x.name} /><T t="footStrong" numberOfLines={1}>{x.name}</T></Press>)}
           </View>
         </Section>
       )}

@@ -13,6 +13,7 @@ import { clock, dayKey, fromKey, relativeDay } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import type { Entry } from '@/domain/types';
 import { exportEntries } from '@/services/backup';
+import { labelOf } from '@/domain/types';
 import { useNow, useStore } from '@/store';
 import { TYPE, useColors } from '@/theme';
 
@@ -50,7 +51,7 @@ export default function History() {
           <Chip label="All" on={kind === 'all'} onPress={() => { setKind('all'); setWallet(undefined); }} />
           <Chip label="Expenses" on={kind === 'expense'} onPress={() => setKind('expense')} />
           <Chip label="Income" on={kind === 'income'} onPress={() => setKind('income')} />
-          <Chip icon="card" label={wallets.find((w) => w.id === walletId)?.name ?? 'Wallet'} on={!!walletId} onPress={() => (walletId ? setWallet(undefined) : setPick(true))} />
+          <Chip icon="card" label={labelOf(wallets, walletId) ?? 'Wallet'} on={!!walletId} onPress={() => (walletId ? setWallet(undefined) : setPick(true))} />
         </ScrollView>
       </Animated.View>
       <SectionList

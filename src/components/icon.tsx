@@ -74,6 +74,8 @@ const ICONS = {
   eye: ['eye.fill', 'eye'],
   eyeOff: ['eye.slash.fill', 'eye-off'],
   torch: ['flashlight.on.fill', 'flashlight'],
+  building: ['building.2.fill', 'business'],
+  trend: ['chart.line.uptrend.xyaxis', 'trending-up'],
   trash: ['trash', 'trash-outline'],
   medkit: ['cross.case.fill', 'medkit'],
   sparkles: ['sparkles', 'sparkles'],
@@ -85,7 +87,7 @@ export function Icon({ name, size = 20, color }: { name: IconName | (string & {}
   if (name === 'peso' && Platform.OS !== 'ios')
     return (
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-        <Text allowFontScaling={false} style={{ fontFamily: 'Inter_600SemiBold', fontSize: size * 0.62, lineHeight: size * 0.86, color: color === '#FFFFFF' ? c.main : '#FFFFFF' }}>₱</Text>
+        <Text allowFontScaling={false} style={{ fontFamily: 'Inter_500Medium', fontSize: size * 0.62, lineHeight: size * 0.86, color: color === '#FFFFFF' ? c.main : '#FFFFFF' }}>₱</Text>
       </View>
     );
   const [sf, ion] = ICONS[name as IconName] ?? ICONS.tag;

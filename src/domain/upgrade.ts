@@ -14,7 +14,8 @@ export const upgrade = (raw: Raw): Data => {
   const { schedule, payDays, fridayBefore, takeHome, payWalletId, ...s } = raw.settings;
   const old: Job[] = schedule && payDays && takeHome ? [{ id: FIRST, name: 'My job', schedule, payDays, fridayBefore: !!fridayBefore, takeHome, walletId: payWalletId, main: true, since: s.startedAt ?? new Date().toISOString() }] : [];
   return {
-    wallets: raw.wallets,
+    // The bank used to stand above the name the person typed. Now the bank is the name, and what they typed is the subtitle.
+    wallets: raw.wallets.map((w) => (w.sub !== undefined ? w : w.name === w.provider ? { ...w, sub: '' } : { ...w, name: w.provider, sub: w.name })),
     bills: raw.bills,
     goals: raw.goals,
     // Deposits took money out of the wallet in Capsy, but it never left the real one. Without them the balance is right again.

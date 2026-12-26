@@ -1,4 +1,4 @@
-import type { CategoryId, Preset, Settings, WalletType } from './types';
+import type { CategoryId, IncomePreset, Preset, Settings, WalletType } from './types';
 
 export type Provider = { name: string; mark: string; color: string; card: string; type: WalletType; note: string };
 // Letter marks are placeholders. Use official logos only with permission from each provider.
@@ -6,6 +6,7 @@ export const PROVIDERS: Provider[] = [
   { name: 'GCash', mark: 'G', color: '#0A5FD6', card: '#0A5FD6', type: 'E-bank', note: 'E-wallet' },
   { name: 'Maya', mark: 'M', color: '#0B8A50', card: '#0B8A50', type: 'E-bank', note: 'E-wallet' },
   { name: 'MariBank', mark: 'MB', color: '#EA5F00', card: '#EA5F00', type: 'E-bank', note: 'Digital bank' },
+  { name: 'Wise', mark: 'W', color: '#0C8A4F', card: '#0C8A4F', type: 'E-bank', note: 'E-wallet' },
   { name: 'BPI', mark: 'BPI', color: '#94121B', card: '#A3161F', type: 'Bank', note: 'Bank' },
   { name: 'BDO', mark: 'BDO', color: '#12398A', card: '#12398A', type: 'Bank', note: 'Bank' },
   { name: 'GoTyme', mark: 'GT', color: '#1C7C93', card: '#1C7C93', type: 'E-bank', note: 'Digital bank' },
@@ -18,7 +19,7 @@ export const PROVIDERS: Provider[] = [
   { name: 'ShopeePay', mark: 'SP', color: '#D6481F', card: '#D6481F', type: 'E-bank', note: 'E-wallet' },
   { name: 'Tonik', mark: 'TK', color: '#6A3FB5', card: '#6A3FB5', type: 'E-bank', note: 'Digital bank' },
 ];
-export const POPULAR = 6;
+export const POPULAR = 8;
 export const CASH: Provider = { name: 'Cash', mark: '₱', color: '#5F6162', card: '#696B6C', type: 'Personal', note: 'Money on hand' };
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/bank$/, '');
 /** Finds the bank for a name, also when it is typed by hand, such as "Maribank" or "gcash". */
@@ -41,6 +42,18 @@ const EXTRA: Record<string, Category> = {
   income: { id: 'income', name: 'Income', icon: 'peso' },
   savings: { id: 'savings', name: 'Savings', icon: 'target' },
 };
+/** Kinds of income to pick from. The ids start with "in-", so they never mix with what an expense is filed under. */
+export const INCOMES: IncomePreset[] = [
+  { id: 'in-salary', name: 'Salary', icon: 'briefcase' },
+  { id: 'in-sideline', name: 'Sideline', icon: 'laptop' },
+  { id: 'in-freelance', name: 'Freelance', icon: 'pencil' },
+  { id: 'in-business', name: 'Business', icon: 'building' },
+  { id: 'in-allowance', name: 'Allowance', icon: 'people' },
+  { id: 'in-bonus', name: 'Bonus', icon: 'sparkles' },
+  { id: 'in-gift', name: 'Gift', icon: 'gift' },
+];
+export const INCOME_ICONS = ['peso', 'briefcase', 'laptop', 'people', 'gift', 'heart', 'trend'];
+export const isIncome = (id: CategoryId) => id.startsWith('in-') || !!EXTRA[id];
 /** Budgets to start from, with a suggested amount for each cutoff. The later ones become categories of their own once added. */
 export const READY_MADE: Preset[] = [
   { id: 'food', name: 'Food', icon: 'food', amount: 4500 },
@@ -59,11 +72,12 @@ export const PRESET_ICONS = ['heart', 'cup', 'bag', 'people', 'gift', 'cart', 'c
 
 // The store keeps this list in step with the saved presets, so any part of the app can name one.
 let mine: Preset[] = [];
-export const setPresets = (list: Preset[]) => { mine = list; };
-export const categoryFor = (id: CategoryId): Category => CATEGORIES.find((c) => c.id === id) ?? EXTRA[id] ?? mine.find((c) => c.id === id) ?? READY_MADE.find((c) => c.id === id) ?? CATEGORIES[7];
+let incomes: IncomePreset[] = [];
+export const setPresets = (list: Preset[], more: IncomePreset[] = []) => { mine = list; incomes = more; };
+export const categoryFor = (id: CategoryId): Category => CATEGORIES.find((c) => c.id === id) ?? EXTRA[id] ?? INCOMES.find((c) => c.id === id) ?? incomes.find((c) => c.id === id) ?? mine.find((c) => c.id === id) ?? READY_MADE.find((c) => c.id === id) ?? CATEGORIES[7];
 /** What an expense can be filed under: the built-in categories and every other budget. */
 export const expenseCategories = (budgets: Settings['budgets'], also?: CategoryId): Category[] => {
-  const more = [...Object.keys(budgets), ...(also ? [also] : [])].filter((id) => !CATEGORIES.some((c) => c.id === id) && !EXTRA[id]);
+  const more = [...Object.keys(budgets), ...(also ? [also] : [])].filter((id) => !CATEGORIES.some((c) => c.id === id) && !isIncome(id));
   return [...[...new Set(more)].map(categoryFor).filter((c) => c.id !== 'other'), ...CATEGORIES];
 };
 export const GOAL_ICONS = ['phone', 'plane', 'laptop', 'gift', 'car', 'home'];

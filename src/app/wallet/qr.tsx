@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { walletLabel } from '@/domain/types';
 import { useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -39,15 +40,15 @@ export default function WalletQrCode() {
     setTimeout(() => { useStore.getState().updateWallet(id, { qr: undefined }); toast('QR code removed', () => useStore.getState().updateWallet(id, { qr })); }, 350);
   };
   return (
-    <Screen title={w.name} left="close" right={<Round icon="more" label="More" onPress={() => setMore(true)} />} footer={<Button label="Share picture" onPress={share} />}>
+    <Screen title={walletLabel(w)} left="close" right={<Round icon="more" label="More" onPress={() => setMore(true)} />} footer={<Button label="Share picture" onPress={share} />}>
       <Animated.View entering={enter(0)} style={{ borderRadius: 32, padding: 24, gap: 20, alignItems: 'center', backgroundColor: w.color, boxShadow: '0 8px 22px rgba(26,28,30,0.18)' }}>
         <Glow color={w.color} radius={32} />
         <View style={[s.row, { alignSelf: 'stretch' }]}>
           <ProviderTile provider={w.provider} logo={w.logo} size={42} light />
-          <View style={{ flex: 1 }}><T t="headline" color={fg} numberOfLines={1}>{w.provider}</T>{w.name !== w.provider && <T t="footStrong" color={fg} numberOfLines={1}>{w.name}</T>}</View>
+          <View style={{ flex: 1 }}><T t="headline" color={fg} numberOfLines={1}>{w.name}</T>{!!w.sub && <T t="footStrong" color={fg} numberOfLines={1}>{w.sub}</T>}</View>
           {!!w.last4 && <T t="footStrong" color={fg}>•••• {w.last4}</T>}
         </View>
-        <View accessible accessibilityLabel={`QR code for ${w.name}`} style={{ padding: 20, borderRadius: 26, backgroundColor: '#FFFFFF' }}><QrCode data={w.qr.data} size={size} /></View>
+        <View accessible accessibilityLabel={`QR code for ${walletLabel(w)}`} style={{ padding: 20, borderRadius: 26, backgroundColor: '#FFFFFF' }}><QrCode data={w.qr.data} size={size} /></View>
         <View style={{ alignItems: 'center', gap: 2 }}>
           <T t="title" color={fg}>Scan to pay me</T>
           {!!w.qr.name && <T t="sub" color={fg} center>{w.qr.name}</T>}
@@ -56,7 +57,7 @@ export default function WalletQrCode() {
       <View style={[s.center, { flexDirection: 'row', gap: 8, paddingHorizontal: 12 }]}><Icon name="sun" size={16} color={c.slateDeep} /><T t="sub" c="slateDeep" style={{ flexShrink: 1 }}>Turn up the brightness if it does not scan</T></View>
       {/* The shared picture is drawn off screen, with a white border around the code. */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -2000, top: 0 }}><QrCode ref={picture} data={w.qr.data} size={320} quiet={4} /></View>
-      <Sheet open={more} onClose={() => setMore(false)} title={`${w.name} QR`} sub={`Added on ${shortDate(new Date(w.qr.added))}`}>
+      <Sheet open={more} onClose={() => setMore(false)} title={`${walletLabel(w)} QR`} sub={`Added on ${shortDate(new Date(w.qr.added))}`}>
         <View>
           <Row icon="photo" title="Change QR code" sub="Choose or scan a new one" onPress={() => { setMore(false); setAdding(true); }} />
           <Row icon="trash" title="Remove QR code" sub="The wallet and its entries stay" last onPress={remove} />

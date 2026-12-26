@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Icon } from '@/components/icon';
 import { toast } from '@/components/overlays';
@@ -8,7 +8,7 @@ import { LOGOS } from '@/components/logos';
 import { QrAdder } from '@/components/qr';
 import { Sheet } from '@/components/sheet';
 import { Slider } from '@/components/slider';
-import { Button, Card, cheer, enter, Field, Press, Row, s, Screen, Segmented, T, Toggle } from '@/components/ui';
+import { Button, Card, cheer, Chip, enter, Field, Press, Row, s, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Glow, WalletCard } from '@/components/wallet-card';
 import { balance } from '@/domain/budget';
 import { providerFor } from '@/domain/catalog';
@@ -19,6 +19,7 @@ import { useStore } from '@/store';
 import { SPRING } from '@/motion';
 import { hsl, onColor, useColors, WALLET_COLORS } from '@/theme';
 
+const PURPOSES = ['Shopping', 'Travel', 'Savings', 'Bills', 'Food', 'Emergency', 'Payroll'];
 function Swatch({ color, on, name, onPress }: { color: string; on: boolean; name: string; onPress: () => void }) {
   const c = useColors();
   const ring = useAnimatedStyle(() => ({ opacity: withSpring(on ? 1 : 0, SPRING), transform: [{ scale: withSpring(on ? 1 : 0.9, SPRING) }] }));
@@ -41,7 +42,8 @@ export default function NewWallet() {
   const provider = other ? (own.trim() ? providerFor(own.trim()).name : 'My wallet') : (old?.provider ?? p.provider ?? 'Cash');
   const known = providerFor(provider);
   const [type, setType] = useState<WalletType>(old?.type ?? ((p.type as WalletType) || known.type));
-  const [name, setName] = useState(old?.name ?? '');
+  const [name, setName] = useState(old && old.name !== old.provider ? old.name : '');
+  const [purpose, setPurpose] = useState(old?.sub ?? '');
   const [last4, setLast4] = useState(old?.last4 ?? '');
   const [credit, setCredit] = useState(old?.credit ?? p.credit === '1');
   const [dueDay, setDueDay] = useState(old?.dueDay ? String(old.dueDay) : '');
@@ -58,7 +60,8 @@ export default function NewWallet() {
   const paint = custom ? mine : color;
   const value = toNumber(amount) * (credit ? -1 : 1);
   const presets = [{ name: known.name, color: known.card }, ...WALLET_COLORS.filter((x) => x.color !== known.card)].slice(0, 8);
-  const shownName = name.trim() || (credit ? 'Credit card' : provider);
+  const shownName = name.trim() || provider;
+  const shownSub = purpose.trim() || (credit ? 'Credit card' : '');
 
   const swap = (next?: string) => { if (logo && logo !== old?.logo) removePhoto(logo); setLogo(next); };
   const pick = async () => {
@@ -69,7 +72,7 @@ export default function NewWallet() {
     if (old?.logo && old.logo !== logo) removePhoto(old.logo);
     const st = useStore.getState();
     const due = Math.min(31, Math.max(0, Number(dueDay) || 0)) || undefined;
-    const fields = { provider, name: shownName, type, color, last4: last4 || undefined, credit: credit || undefined, dueDay: credit ? due : undefined, qr: credit ? undefined : qr, logo };
+    const fields = { provider, name: shownName, sub: shownSub, type, color, last4: last4 || undefined, credit: credit || undefined, dueDay: credit ? due : undefined, qr: credit ? undefined : qr, logo };
     if (old) {
       st.updateWallet(old.id, { ...fields, ...(touched && { opening: old.opening + value - balance(old, entries) }) });
       router.back();
@@ -85,16 +88,19 @@ export default function NewWallet() {
   };
   return (
     <Screen title={old ? 'Edit wallet' : credit ? 'New credit card' : 'New wallet'} left="close" footer={<Button label={old ? 'Save wallet' : credit ? 'Add credit card' : 'Create wallet'} disabled={other && !own.trim()} onPress={save} />}>
-      <Animated.View entering={enter(0)}><WalletCard wallet={{ provider, name: shownName, last4, color: paint, credit, logo, qr: credit ? undefined : qr }} balance={value} /></Animated.View>
+      <Animated.View entering={enter(0)}><WalletCard wallet={{ provider, name: shownName, sub: shownSub || (old ? '' : 'Subtitle'), last4, color: paint, credit, logo, qr: credit ? undefined : qr }} balance={value} /></Animated.View>
       <Animated.View entering={enter(1)}><Segmented<WalletType> items={[{ value: 'Bank', label: 'Bank' }, { value: 'E-bank', label: 'E-bank' }, { value: 'Personal', label: 'Personal' }]} value={type} onChange={setType} /></Animated.View>
       <Card i={2} pad={2} style={{ paddingHorizontal: 16 }}>
-        {other && <Field label="Bank or place" placeholder="Pag-IBIG" value={own} onChangeText={setOwn} maxLength={20} />}
-        <Field label="Name" placeholder={credit ? 'Credit card' : 'Travel fund'} value={name} onChangeText={setName} maxLength={24} />
-        <Field label={credit ? 'You owe now' : old ? 'Balance' : 'Starting balance'} prefix="₱" placeholder="₱0" keyboardType="decimal-pad" maxLength={13} value={amount ? showTyped(amount.replace(/,/g, '')) : ''} onChangeText={(t) => { setTouched(true); setAmount(t.replace(/[^\d.]/g, '')); }} last={provider === 'Cash'} />
-        {provider !== 'Cash' && <Field label="Last 4 digits" placeholder="Optional" keyboardType="number-pad" maxLength={4} value={last4} onChangeText={(t) => setLast4(t.replace(/\D/g, ''))} />}
+        {other && <Field label="Bank or place" placeholder="ex. Pag-IBIG" value={own} onChangeText={setOwn} maxLength={20} />}
+        {!other && <Field label="Name" placeholder={`ex. ${provider}`} value={name} onChangeText={setName} maxLength={24} />}
+        <Field label="Subtitle" placeholder={credit ? 'ex. credit card' : 'ex. travel'} value={purpose} onChangeText={setPurpose} maxLength={24} last />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 6 }}>{PURPOSES.map((x) => <Chip key={x} small bg={c.page} label={x} on={purpose.trim().toLowerCase() === x.toLowerCase()} onPress={() => setPurpose(purpose === x ? '' : x)} />)}</ScrollView>
+        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />
+        <Field label={credit ? 'You owe now' : old ? 'Balance' : 'Starting balance'} prefix="₱" placeholder="ex. 5,000" keyboardType="decimal-pad" maxLength={13} value={amount ? showTyped(amount.replace(/,/g, '')) : ''} onChangeText={(t) => { setTouched(true); setAmount(t.replace(/[^\d.]/g, '')); }} last={provider === 'Cash'} />
+        {provider !== 'Cash' && <Field label="Last 4 digits" placeholder="ex. 1234" keyboardType="number-pad" maxLength={4} value={last4} onChangeText={(t) => setLast4(t.replace(/\D/g, ''))} />}
         {type === 'Bank' && <Row title="Credit card" sub="Counts as money you owe" last={!credit && provider === 'Cash'}><Toggle label="Credit card" value={credit} onChange={setCredit} /></Row>}
-        {type === 'Bank' && credit && <Field label="Due day each month" placeholder="Optional" keyboardType="number-pad" maxLength={2} value={dueDay} onChangeText={(t) => setDueDay(t.replace(/\D/g, ''))} />}
-        {provider !== 'Cash' && !credit && <Row title="QR code" right={qr ? 'Added' : 'Optional'} chevron onPress={() => setSheet('qr')} />}
+        {type === 'Bank' && credit && <Field label="Due day each month" placeholder="ex. 6" keyboardType="number-pad" maxLength={2} value={dueDay} onChangeText={(t) => setDueDay(t.replace(/\D/g, ''))} />}
+        {provider !== 'Cash' && !credit && <Row title="QR code" right={qr ? 'Added' : undefined} hint="Optional" chevron onPress={() => setSheet('qr')} />}
         {provider !== 'Cash' && <Row title="Logo" right={logo ? 'Your picture' : LOGOS[known.name] ? provider : 'Optional'} chevron last onPress={() => (logo ? setSheet('logo') : pick())} />}
       </Card>
       <Card i={3} style={{ gap: 12 }}>

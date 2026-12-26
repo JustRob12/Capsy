@@ -48,7 +48,7 @@ export default function PresetForm() {
       <Card i={0} style={{ gap: 14 }}>
         <View style={s.row}>
           <IconTile name={icon} size={58} color="#FFFFFF" bg={c.main} />
-          <View style={{ flex: 1 }}><T t="foot" c={taken ? 'over' : 'slateDeep'}>{taken ? 'You already have this one' : 'Preset name'}</T><TextInput autoFocus={!old} accessibilityLabel="Preset name" value={name} onChangeText={setName} maxLength={18} placeholder="Gym" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 38, lineHeight: undefined, paddingVertical: 0 }]} /></View>
+          <View style={{ flex: 1 }}><T t="foot" c={taken ? 'over' : 'slateDeep'}>{taken ? 'You already have this one' : 'Preset name'}</T><TextInput autoFocus={!old} accessibilityLabel="Preset name" value={name} onChangeText={setName} maxLength={18} placeholder="ex. gym" placeholderTextColor={c.slate} selectionColor={c.main} style={[TYPE.title, { color: c.ink, height: 38, lineHeight: undefined, paddingVertical: 0 }]} /></View>
         </View>
         <IconPicker icons={PRESET_ICONS} value={icon} onChange={setIcon} />
       </Card>

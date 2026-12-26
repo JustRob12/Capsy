@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import { editJob, mainJob, partOfPay, paydayEntries, periodFor, summarize } from '../domain/budget';
+import { balances, editJob, mainJob, partOfPay, paydayEntries, periodFor, summarize } from '../domain/budget';
 import { setPresets } from '../domain/catalog';
 import { dayKey } from '../domain/dates';
 import { peso } from '../domain/money';
@@ -24,7 +24,7 @@ const load = (): Data => {
   }
   const data = upgrade(saved);
   if (data.settings.hideBalances) data.settings.hidden = true;
-  setPresets(data.settings.presets);
+  setPresets(data.settings.presets, data.settings.incomePresets);
   data.entries.sort(newest);
   data.wallets.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
   return data;
@@ -177,7 +177,7 @@ export const useStore = create<Data & Actions>()((set, get) => ({
 // Only what changed is written, so saving stays fast as the history grows.
 useStore.subscribe((s, before) => {
   const changes: Change[] = [];
-  if (s.settings.presets !== before.settings.presets) setPresets(s.settings.presets);
+  if (s.settings.presets !== before.settings.presets || s.settings.incomePresets !== before.settings.incomePresets) setPresets(s.settings.presets, s.settings.incomePresets);
   if (s.settings !== before.settings) changes.push({ kind: 'settings', id: 'main', json: JSON.stringify(s.settings) });
   for (const kind of LISTS) {
     if (s[kind] === before[kind]) continue;
@@ -201,6 +201,8 @@ let now = new Date();
 const listeners = new Set<() => void>();
 export const refreshNow = () => {
   const next = new Date();
+  // Every screen redraws when this changes, so it stays quiet within the same minute.
+  if (Math.floor(next.getTime() / 60000) === Math.floor(now.getTime() / 60000)) return;
   if (dayKey(next) !== dayKey(now)) useStore.getState().catchUp(next);
   now = next;
   listeners.forEach((l) => l());
@@ -223,6 +225,11 @@ export const useData = (): Data => {
   const goals = useStore((s) => s.goals);
   const settings = useStore((s) => s.settings);
   return useMemo(() => ({ wallets, entries, bills, goals, settings }), [wallets, entries, bills, goals, settings]);
+};
+export const useBalances = () => {
+  const wallets = useStore((s) => s.wallets);
+  const entries = useStore((s) => s.entries);
+  return useMemo(() => balances(wallets, entries), [wallets, entries]);
 };
 export const useSummary = () => {
   const data = useData();

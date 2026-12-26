@@ -60,7 +60,7 @@ export default function Trips() {
         title={adding?.from ? `From ${adding.from} to where?` : 'Where does the route start?'}
         sub="Use the city name, like the ones in the question"
         value=""
-        placeholder={adding?.from ? 'Quezon City' : 'Makati'}
+        placeholder={adding?.from ? 'ex. Quezon City' : 'ex. Makati'}
         action={adding?.from ? 'Never ask about it' : 'Next'}
         onSave={(v) => {
           if (v && !adding?.from) {

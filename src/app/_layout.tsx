@@ -1,7 +1,7 @@
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
-import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -25,7 +25,7 @@ SplashScreen.setOptions({ fade: true, duration: 350 });
 export default function Root() {
   const c = useColors();
   // iPhone already has the fonts this design uses.
-  const [ready, failed] = useFonts(Platform.OS === 'ios' ? {} : { Inter_400Regular, Inter_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold });
+  const [ready, failed] = useFonts(Platform.OS === 'ios' ? {} : { Inter_400Regular, Inter_500Medium, Nunito_600SemiBold, Nunito_700Bold });
   const show = ready || !!failed;
   useEffect(() => { if (show) SplashScreen.hideAsync().catch(() => {}); }, [show]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(c.page).catch(() => {}); }, [c.page]);
@@ -50,7 +50,7 @@ export default function Root() {
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-        {['add', 'say', 'scan', 'transfer', 'bill', 'sub/index', 'sub/choose', 'budgets', 'budget/add', 'budget/new', 'payday', 'recap', 'trips-intro', 'passcode', 'wallet/choose', 'wallet/qr', 'goal/new'].map((name) => <Stack.Screen key={name} name={name} options={up} />)}
+        {['add', 'say', 'scan', 'transfer', 'bill', 'sub/index', 'sub/choose', 'budgets', 'budget/add', 'budget/new', 'payday', 'recap', 'trips-intro', 'passcode', 'wallet/choose', 'wallet/qr', 'goal/new', 'part/new', 'income/new'].map((name) => <Stack.Screen key={name} name={name} options={({ route }) => ((route.params as { swap?: string })?.swap ? { animation: 'fade', animationDuration: 160 } : up)} />)}
       </Stack>
       <SheetHost />
       <Toast />

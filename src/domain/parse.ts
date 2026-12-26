@@ -72,10 +72,10 @@ export const parseSpoken = (text: string): Spoken[] => {
 };
 
 /** An exact name wins, so "cash" does not pick GCash. */
-export const matchWallet = (wallets: { id: string; name: string; provider: string }[], hint?: string) => {
+export const matchWallet = (wallets: { id: string; name: string; provider: string; sub?: string }[], hint?: string) => {
   const h = hint?.toLowerCase().trim();
   if (!h) return undefined;
-  const names = (w: (typeof wallets)[number]) => [w.name.toLowerCase(), w.provider.toLowerCase()];
+  const names = (w: (typeof wallets)[number]) => [w.name, w.provider, w.sub].flatMap((n) => (n ? [n.toLowerCase()] : []));
   return (
     wallets.find((w) => names(w).includes(h)) ??
     wallets.find((w) => names(w).some((n) => ` ${h} `.includes(` ${n} `))) ??

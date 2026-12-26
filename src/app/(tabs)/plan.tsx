@@ -6,14 +6,15 @@ import { BillRow } from '@/components/bill-row';
 import { ServiceTile } from '@/components/bill-tile';
 import { GoalTile } from '@/components/goal-row';
 import { Icon } from '@/components/icon';
+import { PartRow } from '@/components/part-row';
 import { Bar, Button, Card, Empty, enter, IconTile, layout, Press, Rolling, Round, s, Screen, Section, Segmented, T } from '@/components/ui';
 import { SPRING } from '@/motion';
-import { billsIn, goalBalance, perMonth, REMIND_DAYS, upcoming, type Period } from '@/domain/budget';
+import { billsIn, goalBalance, partsLeft, perMonth, REMIND_DAYS, upcoming, type Period } from '@/domain/budget';
 import { categoryFor } from '@/domain/catalog';
 import { addDays, dayKey, daysBetween } from '@/domain/dates';
 import { peso } from '@/domain/money';
 import { POPULAR_SUBS } from '@/domain/services';
-import type { CategoryId, Data } from '@/domain/types';
+import { labelOf, type CategoryId, type Data } from '@/domain/types';
 import { useData, useNow, useSummary } from '@/store';
 import { useColors } from '@/theme';
 
@@ -27,7 +28,7 @@ function Mark({ icon, paid, i }: { icon: string; paid: boolean; i: number }) {
 
 function Bills({ data, now, period }: { data: Data; now: Date; period: Period }) {
   const c = useColors();
-  const bills = data.bills.filter((b) => !b.sub);
+  const bills = data.bills.filter((b) => !b.sub && !b.parts);
   const here = billsIn(bills, period);
   const left = here.filter((b) => !b.paid).reduce((n, b) => n + b.bill.amount, 0);
   const next = upcoming(bills, period, now);
@@ -81,6 +82,25 @@ function Subscriptions({ data, now, period }: { data: Data; now: Date; period: P
   );
 }
 
+function Installments({ data, now, period }: { data: Data; now: Date; period: Period }) {
+  const all = data.bills.filter((b) => b.parts);
+  const list = upcoming(all, period, now);
+  const done = all.filter((b) => !partsLeft(b));
+  if (!all.length) return <Empty icon="bag" title="Paying for something monthly?" text={`Add a phone, a motorcycle or a loan. Capsy counts the payments that are left, and reminds you ${REMIND_DAYS} days before each one.`} action="Add an installment" onAction={() => router.push('/part/new')} />;
+  return (
+    <>
+      <Card i={1} style={{ gap: 2 }}>
+        <T t="sub" c="slateDeep">{!list.length ? 'Everything is paid off' : list.length === 1 ? '1 installment costs' : `${list.length} installments cost`}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><Rolling t="large" value={peso(list.reduce((n, x) => n + x.bill.amount, 0))} /><T t="sub" c="slateDeep" style={{ paddingBottom: 5 }}>a month</T></View>
+        <T t="foot" c="slateDeep">{peso(list.reduce((n, x) => n + partsLeft(x.bill) * x.bill.amount, 0))} left to pay in all.</T>
+      </Card>
+      {list.length > 0 && <Section i={2} title="Next to pay"><View style={{ gap: 10 }}>{list.map((b) => <Card key={b.bill.id}><PartRow bill={b.bill} date={b.date} /></Card>)}</View></Section>}
+      {done.length > 0 && <Section i={3} title="Paid off"><View style={{ gap: 10 }}>{done.map((b) => <Card key={b.id}><PartRow bill={b} /></Card>)}</View></Section>}
+      <Button kind="soft" label="Add an installment" onPress={() => router.push('/part/new')} />
+    </>
+  );
+}
+
 const COUNT = ['None', 'One', 'Both', 'All three', 'All four', 'All five', 'All six', 'All seven', 'All eight'];
 function Budgets({ data, now }: { data: Data; now: Date }) {
   const c = useColors();
@@ -128,7 +148,7 @@ function Goals({ data }: { data: Data }) {
           <Press scale={0.98} onPress={() => router.push(`/goal/${g.id}`)} style={{ padding: 16, gap: 14 }}>
             <View style={s.row}>
               <GoalTile goal={g} />
-              <View style={{ flex: 1 }}><T t="headline" numberOfLines={1}>{g.name}</T><T t="foot" c="slateDeep" numberOfLines={1}>{data.wallets.find((w) => w.id === g.walletId)?.name ?? 'All wallets'}</T></View>
+              <View style={{ flex: 1 }}><T t="headline" numberOfLines={1}>{g.name}</T><T t="foot" c="slateDeep" numberOfLines={1}>{labelOf(data.wallets, g.walletId) ?? 'All wallets'}</T></View>
               <Icon name="right" size={15} color={c.slate} />
             </View>
             <Bar value={have / g.target} height={26} color={c.main} bg={c.tint} delay={150 + i * 80} />
@@ -141,11 +161,12 @@ function Goals({ data }: { data: Data }) {
   );
 }
 
-const TABS = ['Bills', 'Subscriptions', 'Budgets', 'Goals'] as const;
+const TABS = ['Bills', 'Subscriptions', 'Installments', 'Budgets', 'Goals'] as const;
 type Tab = (typeof TABS)[number];
 const ADD = {
   Bills: { label: 'Add a bill', to: '/bill' },
   Subscriptions: { label: 'Add a subscription', to: '/sub/choose' },
+  Installments: { label: 'Add an installment', to: '/part/new' },
   Budgets: { label: 'Add a budget', to: '/budget/add' },
   Goals: { label: 'Start a goal', to: '/goal/new' },
 } as const;
@@ -161,7 +182,7 @@ export default function Plan() {
   return (
     <Screen tab title="Plan" right={<Round icon="plus" label={ADD[tab].label} onPress={() => router.push(ADD[tab].to)} />}>
       <Segmented fit items={TABS.map((v) => ({ value: v, label: v }))} value={tab} onChange={setTab} />
-      <View key={tab} style={{ gap: 16 }}>{tab === 'Bills' ? <Bills data={data} now={now} period={sum.period} /> : tab === 'Subscriptions' ? <Subscriptions data={data} now={now} period={sum.period} /> : tab === 'Budgets' ? <Budgets data={data} now={now} /> : <Goals data={data} />}</View>
+      <View key={tab} style={{ gap: 16 }}>{tab === 'Bills' ? <Bills data={data} now={now} period={sum.period} /> : tab === 'Subscriptions' ? <Subscriptions data={data} now={now} period={sum.period} /> : tab === 'Installments' ? <Installments data={data} now={now} period={sum.period} /> : tab === 'Budgets' ? <Budgets data={data} now={now} /> : <Goals data={data} />}</View>
     </Screen>
   );
 }

@@ -25,7 +25,7 @@ export function NameCapsule({ value, onChange }: { value: string; onChange: (v: 
         <Animated.View layout={layout} style={{ backgroundColor: c.main, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, marginTop: 4 }}><T t="subStrong" color="#FFFFFF">{value.trim() || '?'}</T></Animated.View>
       </View>
       <Card pad={8} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 18 }}>
-        <TextInput accessibilityLabel="Capsule name" value={value} onChangeText={onChange} maxLength={14} placeholder="Name" placeholderTextColor={c.slate} selectionColor={c.main} returnKeyType="done" style={[TYPE.title, { flex: 1, color: c.ink, height: 48, lineHeight: undefined, paddingVertical: 0 }]} />
+        <TextInput accessibilityLabel="Capsule name" value={value} onChangeText={onChange} maxLength={14} placeholder="ex. Kin" placeholderTextColor={c.slate} selectionColor={c.main} returnKeyType="done" style={[TYPE.title, { flex: 1, color: c.ink, height: 48, lineHeight: undefined, paddingVertical: 0 }]} />
         <Press scale={0.85} onPress={shuffle} accessibilityLabel="Pick a random name" style={[s.center, { width: 46, height: 46, borderRadius: 23, backgroundColor: c.tint }]}><Animated.View style={a}><Icon name="shuffle" size={21} color={c.main} /></Animated.View></Press>
       </Card>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{NAMES.slice(0, 5).map((n) => <Chip key={n} label={n} on={n === value} onPress={() => onChange(n)} />)}</View>

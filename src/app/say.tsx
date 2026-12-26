@@ -14,6 +14,7 @@ import { peso, showTyped, toNumber } from '@/domain/money';
 import { matchWallet, parseSpoken, type Spoken } from '@/domain/parse';
 import { withoutLocking } from '@/services/lock';
 import { usualWallet } from '@/services/responses';
+import { labelOf } from '@/domain/types';
 import { useStore, useStreak } from '@/store';
 import { SPRING } from '@/motion';
 import { alpha, TYPE, useColors } from '@/theme';
@@ -108,7 +109,7 @@ export default function Say() {
             <View>
               <Field label="What" value={current.title} onChangeText={(title) => change({ title })} />
               <Field label="Amount" prefix="₱" keyboardType="decimal-pad" value={current.amount ? showTyped(String(current.amount)) : ''} onChangeText={(t) => change({ amount: toNumber(t) })} />
-              <Row title="Paid from" right={wallets.find((w) => w.id === current.walletId)?.name} chevron last onPress={() => setPick(true)} />
+              <Row title="Paid from" right={labelOf(wallets, current.walletId)} chevron last onPress={() => setPick(true)} />
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{expenseCategories(budgets).map((x) => <Chip key={x.id} label={x.name} on={x.id === current.category} onPress={() => change({ category: x.id })} />)}</View>
             <View style={{ gap: 4 }}><Button label="Done" onPress={() => setEdit(undefined)} /><Button label="Remove it" kind="quiet" onPress={() => { change({ gone: true }); setEdit(undefined); }} /></View>
